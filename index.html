@@ -1553,7 +1553,7 @@ function renderRealExport() {
   };
   dirIn.addEventListener('change', onPick); fileIn.addEventListener('change', onPick);
   const panel = h('div', { class: 'panel' }, h('h3', {}, 'Exporter des photos et vidéos en réalisations'),
-    h('p', { class: 'hint' }, 'Choisissez des photos ou un dossier. Les photos sont regroupées par date de prise de vue (lue dans la photo, pas la date de modification du fichier) et une réalisation est créée pour chaque date.'),
+    h('p', { class: 'hint' }, 'Version 3 · photos et vidéos. Choisissez des fichiers ou un dossier. Les photos sont regroupées par date de prise de vue (lue dans la photo, pas la date de modification du fichier) et une réalisation est créée pour chaque date.'),
     h('div', { class: 'prow' }, h('button', { class: 'btn secondary', type: 'button', disabled: rx.running ? '' : null, onclick: () => dirIn.click() }, icon(IC.folderup), 'Choisir un dossier'),
       h('button', { class: 'btn secondary', type: 'button', disabled: rx.running ? '' : null, onclick: () => fileIn.click() }, icon(IC.camera), 'Choisir des fichiers')), dirIn, fileIn);
   if (rx.info.length) {
@@ -1568,16 +1568,16 @@ function renderRealExport() {
       const c = h('input', { type: 'checkbox' }); c.checked = !rx.skipGroup.has(g.date) && !exists; c.disabled = rx.running || exists;
       c.addEventListener('change', () => { c.checked ? rx.skipGroup.delete(g.date) : rx.skipGroup.add(g.date); renderRealExport(); });
       const srcs = [...new Set(g.items.map(i => i.src))].join(', ');
-      return h('label', { class: 'grow' }, c, h('span', { class: 'gd' }, fmtDate(g.date)), h('span', { class: 'gc' }, `${g.items.length} photo${g.items.length > 1 ? 's' : ''}`),
+      return h('label', { class: 'grow' }, c, h('span', { class: 'gd' }, fmtDate(g.date)), h('span', { class: 'gc' }, (() => { const nv = g.items.filter(i => /^video\//.test(i.file.type) || /\.(mov|mp4|m4v)$/i.test(i.file.name)).length, np = g.items.length - nv; return [np ? `${np} photo${np > 1 ? 's' : ''}` : '', nv ? `${nv} vidéo${nv > 1 ? 's' : ''}` : ''].filter(Boolean).join(' + '); })()),
         h('span', { class: 'gs' }, exists ? 'existe déjà' : srcs));
     }));
     panel.append(h('label', {}, 'Titre des réalisations ({date} = la date)'), tpl,
-      h('div', { class: 'sumbox' }, h('div', {}, h('b', {}, String(todo.length)), ` réalisation${todo.length > 1 ? 's' : ''} à créer (${nPh} photo${nPh > 1 ? 's' : ''})`),
-        h('div', { class: 'muted' }, `${rx.info.length} photos lues · ${arr.length} date${arr.length > 1 ? 's' : ''} différente${arr.length > 1 ? 's' : ''}` + (nodate.length ? ` · ${nodate.length} sans date` : ''))), rows);
+      h('div', { class: 'sumbox' }, h('div', {}, h('b', {}, String(todo.length)), ` réalisation${todo.length > 1 ? 's' : ''} à créer (${nPh} fichier${nPh > 1 ? 's' : ''}, dont ${todo.reduce((a, g) => a + g.items.filter(i => /^video\//.test(i.file.type) || /\.(mov|mp4|m4v)$/i.test(i.file.name)).length, 0)} vidéo(s))`),
+        h('div', { class: 'muted' }, `${rx.info.length} fichiers lus · ${arr.length} date${arr.length > 1 ? 's' : ''} différente${arr.length > 1 ? 's' : ''}` + (nodate.length ? ` · ${nodate.length} sans date` : ''))), rows);
     if (nodate.length) {
       const di = h('input', { type: 'date', class: 'fld', value: rx.nodate }); di.addEventListener('change', () => { rx.nodate = di.value; renderRealExport(); });
       const mt = h('input', { type: 'checkbox' }); mt.checked = rx.useMtime; mt.addEventListener('change', () => { rx.useMtime = mt.checked; renderRealExport(); });
-      panel.append(h('div', { class: 'sumbox warn' }, h('b', {}, `${nodate.length} photo${nodate.length > 1 ? 's' : ''} sans date de prise de vue`),
+      panel.append(h('div', { class: 'sumbox warn' }, h('b', {}, `${nodate.length} fichier${nodate.length > 1 ? 's' : ''} sans date`),
         h('div', { class: 'muted' }, 'Pas de date dans la photo ni dans son nom (souvent des photos reçues par WhatsApp). Elles ne seront pas importées, sauf si vous choisissez :'),
         h('label', {}, 'Leur donner cette date'), di,
         h('label', { class: 'chk' }, mt, 'Utiliser la date de modification du fichier (peu fiable)')));
