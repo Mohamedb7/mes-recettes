@@ -109,6 +109,7 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px 1
 .rsub b{color:#ffd166;font-weight:400;letter-spacing:1px}
 .rcount{position:absolute;top:10px;right:10px;z-index:2;background:rgba(20,15,10,.5);color:#fff;font-size:12px;border-radius:999px;padding:3px 9px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);pointer-events:none}
 .rcount:empty{display:none}
+.rcount .rc2{margin-left:8px;display:inline-block}
 .rempty{text-align:center;padding:48px 24px;color:var(--muted)}
 .rempty .big{font-size:56px}
 .rempty h3{color:var(--text);margin:8px 0 4px;font:700 20px ui-serif,Georgia,serif}
@@ -464,6 +465,7 @@ const IC = {
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
   chef: '<path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/>',
   book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  video: '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
   camera: '<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>',
   tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".6" fill="currentColor"/>',
   folderup: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M12 10v6"/><path d="m9 13 3-3 3 3"/>',
@@ -1042,7 +1044,7 @@ function realCard(r) {
 async function loadRealCover(el) {
   const ph = await getPhotos(el._rid).catch(() => []);
   const i = rinfo(el._r), c = ph.find(p => p.id === i.cover) || ph[0];
-  if (el._cnt) { el._cnt.replaceChildren(); if (ph.length) el._cnt.append(icon(IC.camera), String(ph.length)); }
+  if (el._cnt) { el._cnt.replaceChildren(); const nv = ph.filter(isVid).length, np = ph.length - nv; if (np) el._cnt.append(icon(IC.camera), String(np)); if (nv) { const v = h('span', { class: 'rc2' }, icon(IC.video), String(nv)); el._cnt.append(v); } }
   if (el._play) el._play.classList.toggle('hidden', !(c && isVid(c)));
   if (c) { el._f = c; loadThumb(el); }
 }
@@ -1081,7 +1083,7 @@ async function renderDetail(force) {
 
   const nv = photos.filter(isVid).length, np = photos.length - nv;
   const cnt = [np ? `${np} photo${np > 1 ? 's' : ''}` : '', nv ? `${nv} vidéo${nv > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || '0 photo';
-  const chips = h('div', { class: 'chips' }, h('span', { class: 'chip' }, icon(IC.camera), cnt));
+  const chips = h('div', { class: 'chips' }, np || !nv ? h('span', { class: 'chip' }, icon(IC.camera), `${np} photo${np > 1 ? 's' : ''}`) : null, nv ? h('span', { class: 'chip' }, icon(IC.video), `${nv} vidéo${nv > 1 ? 's' : ''}`) : null);
   getTags(r).forEach(t => chips.append(tagEl(t, 'big')));
   const rec = i.recipe && files.find(f => f.id === i.recipe);
   if (rec) chips.append(h('button', { class: 'chip accent', onclick: () => openFile(rec) }, icon(IC.book), 'Voir la recette'));
