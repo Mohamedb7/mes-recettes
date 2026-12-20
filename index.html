@@ -273,6 +273,19 @@ header{padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:0;b
 .hvid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;cursor:pointer}
 .rcover video{width:100%;height:100%;object-fit:cover}
 .gtile video{width:100%;display:block}
+
+.btn.sm{padding:8px 13px;font-size:14px;gap:6px}
+.chk{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--text);margin:8px 0;font-weight:500}
+.chk input{width:20px;height:20px;accent-color:var(--accent);flex:0 0 auto}
+.chkrow{display:flex;flex-wrap:wrap;gap:6px 18px}
+.sumbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0;line-height:1.7;font-size:15px}
+.sumbox b{font-size:18px;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+summary{font-weight:600;cursor:pointer}
+.dlist{max-height:220px;overflow:auto;margin-top:8px;font-size:12.5px;line-height:1.5;word-break:break-word;color:var(--muted)}
+.progbar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:14px 0 4px}
+.progbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
 </style>
 </head>
 <body>
@@ -296,6 +309,7 @@ header{padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:0;b
     <header>
       <div class="row">
         <div class="ttl"><h1>Mes recettes</h1><p id="cntR"></p></div>
+        <button class="btn secondary sm" id="importBtn" aria-label="Exporter des recettes"><span data-i="folderup"></span>Exporter</button>
         <button class="iconbtn js-refresh" aria-label="Actualiser" data-i="refresh"></button>
         <button class="iconbtn js-signout" aria-label="Se déconnecter" data-i="logout"></button>
       </div>
@@ -445,6 +459,7 @@ const IC = {
   book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
   camera: '<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>',
   tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".6" fill="currentColor"/>',
+  folderup: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M12 10v6"/><path d="m9 13 3-3 3 3"/>',
   play: '<polygon points="6 3 20 12 6 21 6 3"/>',
   utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>'
 };
@@ -1325,6 +1340,136 @@ async function delReal(r) {
     renderRealsView(); toast('Réalisation supprimée');
   } catch (e) { toast('Échec : ' + e.message, 5000); }
 }
+
+
+/* ===================== Export en masse (dossier WhatsApp → recettes) ===================== */
+// Retire le numéro "00000118-" au début des noms, n'exporte pas ce qui existe déjà, ignore stickers/gifs/webp/chat.
+// Accents abîmés par l'export WhatsApp : voyelle + « ¦é » = circonflexe, « ¦ü » = aigu, « ¦Ç » = grave, « c¦º » = ç.
+const ACC = { '¦é': 'âêîôûÂÊÎÔÛ', '¦ü': 'áéíóúÁÉÍÓÚ', '¦Ç': 'àèìòùÀÈÌÒÙ' };
+const fixName = n => n.replace(/([aeiouAEIOU])¦([éüÇ])/g, (m, v, c) => ACC['¦' + c]['aeiouAEIOU'.indexOf(v)] || m)
+  .replace(/c¦º/g, 'ç').replace(/C¦º/g, 'Ç').split('ÔÇÖ').join('’').split('+ô').join('œ').split('+Æ').join('Œ');
+const stripNum = n => n.replace(/^\d+-/, '').trim();
+const ignoredName = n => /^_chat\.txt$/i.test(n) || /\.(gif|webp|zip|txt)$/i.test(n) || /^(\d+-)?(STICKER|GIF)-/i.test(n) || n.startsWith('.');
+const typeOf = n => /\.pdf$/i.test(n) ? 'pdf' : /\.(docx?|odt|rtf)$/i.test(n) ? 'word' : /\.(jpe?g|png|heic|bmp)$/i.test(n) ? 'img' : /\.(opus|mp3|m4a|aac|ogg|wav)$/i.test(n) ? 'audio' : /\.(mp4|mov|3gp|avi|mkv)$/i.test(n) ? 'video' : 'other';
+const TYPE_LBL = { pdf: 'PDF', word: 'Word', img: 'Images', audio: 'Audio', video: 'Vidéos', other: 'Autres' };
+const mo = n => (n / 1e6).toFixed(1).replace('.', ',') + ' Mo';
+
+function analyzeExport(list, o) {
+  const have = new Map(); files.forEach(f => have.set(norm(f.name), f));
+  const taken = new Map();
+  const res = { out: [], existing: [], dupes: [], ignored: [], offType: [] };
+  const conflict = nm => {
+    for (const k of new Set([norm(nm), norm(fixName(nm))])) {
+      if (have.has(k)) return { where: 'drive', size: +have.get(k).size };
+      if (taken.has(k)) return { where: 'batch', size: taken.get(k).size, src: taken.get(k).src };
+    }
+    return null;
+  };
+  const sorted = [...list].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  for (const f of sorted) {
+    const raw = f.name;
+    if (ignoredName(raw)) { res.ignored.push(raw); continue; }
+    const base = stripNum(raw), t0 = o.fix ? fixName(base) : base;
+    if (!t0) { res.ignored.push(raw); continue; }
+    const ty = typeOf(t0); if (!o.types[ty]) { res.offType.push(raw); continue; }
+    let target = t0, c = conflict(target);
+    if (c) {
+      const same = c.size === f.size;
+      if (o.keepDiff && !same) {
+        let n = 2, cand; do { cand = t0.replace(/(\.[^.]*)?$/, ` (${n++})$1`); } while (conflict(cand));
+        target = cand;
+      } else {
+        (c.where === 'drive' ? res.existing : res.dupes).push({ src: raw, target, same, srcSize: f.size, otherSize: c.size, kept: c.src });
+        continue;
+      }
+    }
+    taken.set(norm(target), { src: raw, size: f.size });
+    res.out.push({ file: f, target, type: ty });
+  }
+  return res;
+}
+function exportReport(res, ctx) {
+  const L = [];
+  const sz = (a, b) => a === b ? 'même taille' : `TAILLE DIFFÉRENTE (${mo(a)} / ${mo(b)})`;
+  L.push('RAPPORT D\'EXPORT DES RECETTES', new Date().toLocaleString('fr-FR'), `Fichiers dans le dossier choisi : ${ctx.total}`, '');
+  L.push(`== DÉJÀ PRÉSENTS DANS DRIVE, NON EXPORTÉS (${res.existing.length}) ==`);
+  res.existing.forEach(e => L.push(`${e.src}  →  ${e.target}   [${sz(e.srcSize, e.otherSize)}]`));
+  L.push('', `== DOUBLONS DANS LE DOSSIER (même nom que le précédent), NON EXPORTÉS (${res.dupes.length}) ==`);
+  res.dupes.forEach(e => L.push(`${e.src}  →  ${e.target}   (identique à ${e.kept})   [${sz(e.srcSize, e.otherSize)}]`));
+  L.push('', `== ${ctx.done ? 'EXPORTÉS' : 'À EXPORTER'} (${res.out.length}) ==`);
+  res.out.forEach(e => L.push(`${e.file.name}  →  ${e.target}${ctx.failed && ctx.failed.find(x => x.name === e.target) ? '   ÉCHEC' : ''}`));
+  L.push('', `== IGNORÉS : stickers, gifs, webp, discussion (${res.ignored.length}) ==`, ...res.ignored);
+  if (res.offType.length) L.push('', `== TYPES DÉCOCHÉS (${res.offType.length}) ==`, ...res.offType);
+  if (ctx.failed && ctx.failed.length) L.push('', `== ÉCHECS (${ctx.failed.length}) ==`, ...ctx.failed.map(x => `${x.name} : ${x.err}`));
+  return L.join('\n');
+}
+function downloadText(name, text) {
+  const a = h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' })), download: name });
+  document.body.append(a); a.click(); a.remove();
+}
+const exp = { list: [], opts: { fix: true, keepDiff: false, types: { pdf: true, word: true, img: true, audio: true, video: true, other: true } }, running: false, cancel: false };
+
+function openExport() {
+  exp.list = []; exp.running = false; exp.cancel = false; exp.done = false; exp.failed = [];
+  const sh = $('sheet'); sh.classList.remove('hidden');
+  sh.onclick = e => { if (e.target === sh && !exp.running) closeSheet(); };
+  renderExport();
+}
+function renderExport() {
+  const sh = $('sheet'), scroll = sh.firstChild ? sh.firstChild.scrollTop : 0;
+  const dirIn = h('input', { type: 'file', multiple: '', class: 'hidden' }); dirIn.setAttribute('webkitdirectory', ''); dirIn.setAttribute('directory', '');
+  const fileIn = h('input', { type: 'file', multiple: '', class: 'hidden' });
+  const onPick = e => { exp.list = [...e.target.files]; exp.done = false; exp.failed = []; renderExport(); };
+  dirIn.addEventListener('change', onPick); fileIn.addEventListener('change', onPick);
+  const panel = h('div', { class: 'panel' }, h('h3', {}, 'Exporter des recettes vers Drive'),
+    h('p', { class: 'hint' }, 'Choisissez le dossier à exporter. Les numéros du début (ex : 00000118-) sont retirés, les fichiers déjà présents dans « pdf Cuisine » ne sont pas exportés, et les stickers, gifs et .webp sont ignorés.'),
+    h('div', { class: 'prow' }, h('button', { class: 'btn secondary', type: 'button', disabled: exp.running ? '' : null, onclick: () => dirIn.click() }, icon(IC.folderup), 'Choisir un dossier'),
+      h('button', { class: 'btn secondary', type: 'button', disabled: exp.running ? '' : null, onclick: () => fileIn.click() }, icon(IC.plus), 'Choisir des fichiers')), dirIn, fileIn);
+  if (exp.list.length) {
+    const res = analyzeExport(exp.list, exp.opts); exp.res = res;
+    const counts = {}; exp.list.forEach(f => { if (!ignoredName(f.name)) { const t = typeOf(fixName(stripNum(f.name))); counts[t] = (counts[t] || 0) + 1; } });
+    const chk = (label, on, fn) => { const i = h('input', { type: 'checkbox' }); i.checked = on; i.disabled = exp.running; i.addEventListener('change', () => { fn(i.checked); renderExport(); }); return h('label', { class: 'chk' }, i, label); };
+    const types = h('div', { class: 'chkrow' }, Object.keys(counts).map(t => chk(`${TYPE_LBL[t]} (${counts[t]})`, exp.opts.types[t], v => { exp.opts.types[t] = v; })));
+    const det = (title, arr, fmt) => h('details', {}, h('summary', {}, `${title} (${arr.length})`), h('div', { class: 'dlist' }, arr.slice(0, 400).map(x => h('div', {}, fmt(x))), arr.length > 400 ? h('div', { class: 'hint' }, '… liste complète dans le rapport') : null));
+    const tot = res.out.reduce((a, e) => a + e.file.size, 0);
+    panel.append(h('label', {}, 'Types de fichiers'), types,
+      chk('Corriger les accents abîmés (ex : « Cre¦Çme » → « Crème »)', exp.opts.fix, v => { exp.opts.fix = v; }),
+      chk('Garder aussi les fichiers de même nom mais de taille différente (ajout de « (2) »)', exp.opts.keepDiff, v => { exp.opts.keepDiff = v; }),
+      h('div', { class: 'sumbox' },
+        h('div', {}, h('b', {}, String(res.out.length)), ` à exporter (${mo(tot)})`),
+        h('div', {}, h('b', {}, String(res.existing.length)), ' déjà dans Drive (non exportés)'),
+        h('div', {}, h('b', {}, String(res.dupes.length)), ' doublons dans le dossier (non exportés)'),
+        h('div', { class: 'muted' }, `${res.ignored.length} ignorés (stickers, gifs, webp, discussion)` + (res.offType.length ? ` · ${res.offType.length} types décochés` : ''))),
+      det('Déjà dans Drive', res.existing, e => `${e.src} → ${e.target}${e.same ? '' : '  ⚠ taille différente'}`),
+      det('Doublons dans le dossier', res.dupes, e => `${e.src} → ${e.target}${e.same ? '' : '  ⚠ taille différente'}`),
+      det('À exporter', res.out, e => `${e.file.name} → ${e.target}`));
+    exp.prog = h('div', { class: 'progbar' }, h('i', {})); exp.progTxt = h('div', { class: 'hint' }, '');
+    const rep = h('button', { class: 'btn secondary', type: 'button', onclick: () => downloadText('rapport-export-recettes.txt', exportReport(res, { total: exp.list.length, done: exp.done, failed: exp.failed })) }, 'Télécharger le rapport');
+    const go = h('button', { class: 'btn', type: 'button', disabled: (!res.out.length || exp.running) ? '' : null, onclick: () => runExport(res) }, exp.running ? 'Export en cours…' : `Exporter ${res.out.length} fichier${res.out.length > 1 ? 's' : ''}`);
+    panel.append(exp.running || exp.done ? exp.prog : null, exp.running || exp.done ? exp.progTxt : null,
+      h('div', { class: 'prow' }, h('button', { class: 'btn secondary', type: 'button', onclick: () => exp.running ? (exp.cancel = true, exp.progTxt.textContent = 'Arrêt après le fichier en cours…') : closeSheet() }, exp.running ? 'Arrêter' : 'Fermer'), rep),
+      h('div', { class: 'prow' }, go));
+    if (exp.done) exp.progTxt.textContent = `Terminé : ${exp.okCount} exporté(s)` + (exp.failed.length ? `, ${exp.failed.length} échec(s)` : '') + '. Téléchargez le rapport pour vérifier.';
+  } else panel.append(h('div', { class: 'prow' }, h('button', { class: 'btn secondary', type: 'button', onclick: closeSheet }, 'Fermer')));
+  sh.replaceChildren(panel); panel.scrollTop = scroll;
+}
+async function runExport(res) {
+  exp.running = true; exp.cancel = false; exp.failed = []; exp.okCount = 0; exp.done = false; renderExport();
+  const plan = res.out, total = plan.length;
+  try { await ensureFolder(); } catch (e) { toast('Échec : ' + e.message, 4000); exp.running = false; renderExport(); return; }
+  const bar = exp.prog.firstChild;
+  for (let i = 0; i < total && !exp.cancel; i++) {
+    const it = plan[i];
+    const upd = pct => { bar.style.width = ((i + (pct || 0) / 100) / total * 100).toFixed(1) + '%'; exp.progTxt.textContent = `${i + 1}/${total} — ${it.target}${pct != null ? ' (' + pct + ' %)' : ''}`; };
+    upd(0);
+    try { await uploadFile(it.file, folderId, it.target, null, upd); exp.okCount++; }
+    catch (e) { exp.failed.push({ name: it.target, err: e.message }); }
+  }
+  exp.running = false; exp.done = true;
+  await loadFiles(); renderExport();
+  toast(exp.cancel ? 'Export arrêté' : 'Export terminé', 3000);
+}
+$('importBtn').addEventListener('click', openExport);
 
 
 /* ===================== Navigation entre sections ===================== */
