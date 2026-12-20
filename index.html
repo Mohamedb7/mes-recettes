@@ -288,12 +288,61 @@ function render() {
   for (const f of items) grid.append(card(f));
   list.append(grid);
 }
+/* ===================== Vignettes (aperçu 1re page) ===================== */
+// 1) vignette Drive (thumbnailLink, récupérée avec le jeton)  2) sinon rendu de la page 1 avec pdf.js.
+// Résultat mis en cache dans IndexedDB (clé = id + date de modification) : instantané aux visites suivantes.
+const idb = new Promise(res => {
+  try {
+    const r = indexedDB.open('recettes-thumbs', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('t');
+    r.onsuccess = () => res(r.result); r.onerror = () => res(null);
+  } catch { res(null); }
+});
+async function idbGet(k) { const d = await idb; if (!d) return null; return new Promise(r => { const q = d.transaction('t').objectStore('t').get(k); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); }
+async function idbPut(k, v) { const d = await idb; if (!d) return; try { d.transaction('t', 'readwrite').objectStore('t').put(v, k); } catch {} }
+
+let thumbActive = 0; const thumbWait = [];
+function thumbSlot() { return new Promise(r => { const go = () => { thumbActive++; r(); }; thumbActive < 2 ? go() : thumbWait.push(go); }); }
+function thumbFree() { thumbActive--; const n = thumbWait.shift(); if (n) n(); }
+
+async function makeThumb(f) {
+  if (f.thumbnailLink) {
+    try {
+      const r = await api(f.thumbnailLink.replace(/=s\d+$/, '=s400'));
+      const b = await r.blob(); if (b.type.startsWith('image/') && b.size > 200) return b;
+    } catch {}
+  }
+  if (isPdf(f) && window.pdfjsLib) {
+    const doc = await pdfjsLib.getDocument({ data: await (await (await api(`${API}/files/${f.id}?alt=media`)).blob()).arrayBuffer() }).promise;
+    const page = await doc.getPage(1), base = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: 360 / base.width });
+    const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    doc.destroy();
+    return await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
+  }
+  return null;
+}
+async function loadThumb(el) {
+  const f = el._f, key = f.id + ':' + f.modifiedTime;
+  let b = await idbGet(key);
+  if (!b) {
+    await thumbSlot();
+    try { b = await makeThumb(f); if (b) idbPut(key, b); } catch {} finally { thumbFree(); }
+  }
+  if (b && el.isConnected) {
+    const img = h('img', { src: URL.createObjectURL(b), alt: '', decoding: 'async' });
+    img.addEventListener('load', () => el.replaceChildren(img));
+  }
+}
+const thumbObs = new IntersectionObserver(es => es.forEach(en => {
+  if (en.isIntersecting) { thumbObs.unobserve(en.target); loadThumb(en.target); }
+}), { root: $('main'), rootMargin: '300px' });
+
 function card(f) {
   const thumb = h('div', { class: 'thumb' }, ext(f));
-  if (f.thumbnailLink) {
-    const img = h('img', { src: f.thumbnailLink.replace(/=s\d+$/, '=s400'), loading: 'lazy', referrerpolicy: 'no-referrer', alt: '' });
-    img.addEventListener('load', () => thumb.replaceChildren(img));
-  }
+  thumb.dataset.id = f.id; thumbObs.observe(thumb); thumb._f = f;
   const star = h('button', { class: 'fav' + (f.starred ? ' star-on' : ''), 'aria-label': 'Favori', onclick: e => { e.stopPropagation(); toggleStar(f); } },
     svgStar());
   const d = new Date(f.modifiedTime).toLocaleDateString('fr-FR');
