@@ -11,7 +11,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-<link rel="icon" href="icon-180.png">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="icon" type="image/png" href="icon-192.png">
 <style>
 :root{--bg:#faf7f2;--card:#fff;--text:#2b2118;--muted:#8a7d70;--accent:#d9480f;--line:#eadfd2;--star:#f59f00;--r:14px}
 @media (prefers-color-scheme:dark){:root{--bg:#171310;--card:#221c17;--text:#f3ece4;--muted:#a89a8b;--line:#38302a}}
@@ -26,8 +27,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .center{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:32px 24px;text-align:center;padding-top:calc(32px + env(safe-area-inset-top))}
 .center h1{margin:0;font-size:28px}
 .center p{margin:0;color:var(--muted);max-width:420px}
-.logo{width:92px;height:92px;border-radius:26px;background:linear-gradient(145deg,#f59f4a,#d9480f);color:#fff;display:grid;place-items:center;box-shadow:0 10px 26px rgba(217,72,15,.35)}
-.logo svg{width:48px;height:48px;stroke-width:1.5}
+.logo{width:112px;height:112px;border-radius:30px;display:block;box-shadow:0 12px 30px rgba(217,72,15,.38)}
 .btn{background:var(--accent);color:#fff;border-radius:999px;padding:14px 26px;font-weight:600;font-size:17px}
 .btn.secondary{background:var(--card);color:var(--text);border:1px solid var(--line)}
 input[type=text]{width:100%;max-width:420px;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:16px}
@@ -309,7 +309,7 @@ summary{font-weight:600;cursor:pointer}
 
 <!-- Connexion -->
 <div id="login" class="center hidden">
-  <div class="logo" data-i="chef"></div>
+  <img class="logo" src="logo.svg" alt="Mes recettes" width="112" height="112">
   <h1>Mes recettes PDF</h1>
   <p>Connectez-vous avec Google. Vos fichiers sont rangés dans le dossier « pdf Cuisine » de votre Drive (créé automatiquement s'il n'existe pas).</p>
   <button class="btn" id="signin">Se connecter avec Google</button>
