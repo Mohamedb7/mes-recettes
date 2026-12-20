@@ -1540,22 +1540,22 @@ function groupPhotos() {
 const rxTitle = date => (rx.tpl || 'Mets du jour du {date}').split('{date}').join(fmtDate(date));
 function renderRealExport() {
   const sh = $('sheet'), scroll = sh.firstChild ? sh.firstChild.scrollTop : 0;
-  const dirIn = h('input', { type: 'file', multiple: '', accept: 'image/*', class: 'hidden' }); dirIn.setAttribute('webkitdirectory', ''); dirIn.setAttribute('directory', '');
-  const fileIn = h('input', { type: 'file', multiple: '', accept: 'image/*', class: 'hidden' });
+  const dirIn = h('input', { type: 'file', multiple: '', accept: 'image/*,video/*', class: 'hidden' }); dirIn.setAttribute('webkitdirectory', ''); dirIn.setAttribute('directory', '');
+  const fileIn = h('input', { type: 'file', multiple: '', accept: 'image/*,video/*', class: 'hidden' });
   const onPick = async e => {
-    const list = [...e.target.files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|webp)$/i.test(f.name));
+    const list = [...e.target.files].filter(f => /^(image|video)\//.test(f.type) || /\.(jpe?g|png|heic|webp|mp4|mov|m4v)$/i.test(f.name));
     rx.list = list; rx.info = []; rx.done = false; rx.skipGroup.clear();
     for (let i = 0; i < list.length; i++) {
       if (i % 10 === 0) { toast(`Lecture des dates… ${i}/${list.length}`, 0); await new Promise(r => setTimeout(r)); }
-      rx.info.push({ file: list[i], exif: await exifDate(list[i]) });
+      rx.info.push({ file: list[i], exif: /\.(jpe?g)$/i.test(list[i].name) ? await exifDate(list[i]) : null });
     }
     $('toast').classList.add('hidden'); renderRealExport();
   };
   dirIn.addEventListener('change', onPick); fileIn.addEventListener('change', onPick);
-  const panel = h('div', { class: 'panel' }, h('h3', {}, 'Exporter des photos en réalisations'),
+  const panel = h('div', { class: 'panel' }, h('h3', {}, 'Exporter des photos et vidéos en réalisations'),
     h('p', { class: 'hint' }, 'Choisissez des photos ou un dossier. Les photos sont regroupées par date de prise de vue (lue dans la photo, pas la date de modification du fichier) et une réalisation est créée pour chaque date.'),
     h('div', { class: 'prow' }, h('button', { class: 'btn secondary', type: 'button', disabled: rx.running ? '' : null, onclick: () => dirIn.click() }, icon(IC.folderup), 'Choisir un dossier'),
-      h('button', { class: 'btn secondary', type: 'button', disabled: rx.running ? '' : null, onclick: () => fileIn.click() }, icon(IC.camera), 'Choisir des photos')), dirIn, fileIn);
+      h('button', { class: 'btn secondary', type: 'button', disabled: rx.running ? '' : null, onclick: () => fileIn.click() }, icon(IC.camera), 'Choisir des fichiers')), dirIn, fileIn);
   if (rx.info.length) {
     const { arr, nodate } = groupPhotos(); rx.groups = arr;
     const have = new Set(reals.map(r => norm(r.name)));
@@ -1611,14 +1611,16 @@ async function runRealExport(todo) {
       rx.progTxt.textContent = `${title} — photo ${i + 1}/${g.items.length} (total ${done + 1}/${total})`;
       bar.style.width = (done / total * 100).toFixed(1) + '%';
       try {
-        const b = await shrink(it.file), shrunk = b !== it.file;
+        const vid = /^video\//.test(it.file.type) || /\.(mov|mp4|m4v)$/i.test(it.file.name);
+        const b = vid ? it.file : await shrink(it.file), shrunk = b !== it.file;
         const nm = shrunk ? it.file.name.replace(/\.[^.]+$/, '') + '.jpg' : it.file.name;
-        const id = await uploadFile(b, meta.id, nm, { o: String(i) }); first = first || id; n++;
+        const id = await uploadFile(b, meta.id, nm, { o: String(i) }, vid ? p => { rx.progTxt.textContent = `${title} — vidéo ${i + 1}/${g.items.length} ${p} %`; } : null); first = first || id; n++;
+        if (vid) { rx.progTxt.textContent = `${title} — aperçu animé ${i + 1}/${g.items.length}…`; try { await attachPreview(meta, id, it.file); } catch {} }
       } catch (e) { fails.push(`${it.file.name} (${title}) : ${e.message}`); }
       done++;
     }
     if (first) { try { await patchReal(meta, { appProperties: { cover: first } }); } catch {} }
-    rep.push(`${title}  [${g.date}]  ${n}/${g.items.length} photos`);
+    rep.push(`${title}  [${g.date}]  ${n}/${g.items.length} fichiers`);
   }
   photosCache.clear();
   rx.running = false; rx.done = true;
