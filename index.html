@@ -109,6 +109,10 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px 1
 .rsub b{color:#ffd166;font-weight:400;letter-spacing:1px}
 .rcount{position:absolute;top:10px;right:10px;z-index:2;background:rgba(20,15,10,.5);color:#fff;font-size:12px;border-radius:999px;padding:3px 9px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);pointer-events:none}
 .rcount:empty{display:none}
+.rdel{position:absolute;top:8px;left:8px;z-index:3;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(20,15,10,.5);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.rdel svg{width:17px;height:17px}
+.cdel{position:absolute;right:8px;bottom:8px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(20,15,10,.5);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.cdel svg{width:17px;height:17px}
 .rcount .rc2{margin-left:8px;display:inline-block}
 .rempty{text-align:center;padding:48px 24px;color:var(--muted)}
 .rempty .big{font-size:56px}
@@ -1037,7 +1041,8 @@ function realCard(r) {
   const cnt = h('span', { class: 'rcount' }); cov._cnt = cnt;
   const play = h('span', { class: 'rplay hidden' }, icon(IC.play)); cov._play = play; cov._pv = true;
   thumbObs3.observe(cov);
-  return h('div', { class: 'rcard', role: 'button', onclick: () => openReal(r.id) }, cov, cnt, play,
+  const del = h('button', { class: 'rdel', 'aria-label': 'Supprimer la réalisation', title: 'Supprimer', onclick: e => { e.stopPropagation(); delReal(r); } }, icon(IC.trash));
+  return h('div', { class: 'rcard', role: 'button', onclick: () => openReal(r.id) }, cov, cnt, play, del,
     h('div', { class: 'rover' }, tagRow(r, 2, 'onphoto'), h('div', { class: 'rtitle' }, r.name),
       h('div', { class: 'rsub' }, fmtDate(i.date), i.rating ? ' · ' : '', i.rating ? starsEl(i.rating) : null)));
 }
@@ -1101,7 +1106,8 @@ async function renderDetail(force) {
         e.stopPropagation();
         try { await setCover(r, p); toast('Photo de couverture définie'); renderRealsView(); renderDetail(true); } catch (err) { toast('Échec : ' + err.message, 4000); }
       } }, icon(IC.star));
-    gal.append(h('div', { class: 'gwrap' }, tile, mark, isVid(p) ? h('span', { class: 'vbadge' }, icon(IC.play), 'Vidéo') : null));
+    const del = h('button', { class: 'cdel', 'aria-label': 'Supprimer', title: 'Supprimer', onclick: e => { e.stopPropagation(); delMedia(p, r, false); } }, icon(IC.trash));
+    gal.append(h('div', { class: 'gwrap' }, tile, mark, del, isVid(p) ? h('span', { class: 'vbadge' }, icon(IC.play), 'Vidéo') : null));
   });
   const addBtn = h('button', { class: 'btn', onclick: () => $('rfile').click() }, icon(IC.plus), 'Ajouter');
   const body = h('div', { class: 'rbody' }, chips,
@@ -1254,16 +1260,18 @@ $('lbshare').addEventListener('click', async () => {
   if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const a = h('a', { href: URL.createObjectURL(b), download: p.name }); document.body.append(a); a.click(); a.remove();
 });
-$('lbdel').addEventListener('click', async () => {
-  const p = lbPhotos[lbIdx], r = curR; if (!p || !r || !confirm(isVid(p) ? 'Supprimer cette vidéo ?' : 'Supprimer cette photo ?')) return;
+async function delMedia(p, r, fromLb) {
+  if (!p || !r || !confirm(isVid(p) ? 'Supprimer cette vidéo ?' : 'Supprimer cette photo ?')) return;
   try {
     await api(`${API}/files/${p.id}?fields=id`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ trashed: true }) });
     if (p.appProperties && p.appProperties.pv && p.appProperties.pv !== '1') api(`${API}/files/${p.appProperties.pv}?fields=id`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ trashed: true }) }).catch(() => {});
     blobCache.delete(p.id); vidCache.delete(p.id); photosCache.delete(r.id);
     if (rinfo(r).cover === p.id) await patchReal(r, { appProperties: { cover: null } });
-    history.back(); renderDetail(true); toast('Photo supprimée');
+    if (fromLb) history.back();
+    renderDetail(true); renderRealsView(); toast(isVid(p) ? 'Vidéo supprimée' : 'Photo supprimée');
   } catch (e) { toast('Échec : ' + e.message, 4000); }
-});
+}
+$('lbdel').addEventListener('click', () => delMedia(lbPhotos[lbIdx], curR, true));
 
 /* ---------- Formulaire (création / modification) ---------- */
 function closeSheet() { $('sheet').classList.add('hidden'); $('sheet').replaceChildren(); }
@@ -1345,7 +1353,7 @@ async function delReal(r) {
   try {
     await api(`${API}/files/${r.id}?fields=id`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ trashed: true }) });
     reals = reals.filter(x => x.id !== r.id); photosCache.delete(r.id); closeSheet();
-    if (curR === r) history.back();
+    if (curR === r && !$('rdetail').classList.contains('hidden')) history.back();
     renderRealsView(); toast('Réalisation supprimée');
   } catch (e) { toast('Échec : ' + e.message, 5000); }
 }
