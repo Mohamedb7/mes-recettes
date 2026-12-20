@@ -168,6 +168,15 @@ textarea.fld{min-height:130px;resize:vertical;line-height:1.5}
 .cth img{width:100%;height:100%;object-fit:cover;display:block}
 .cth.sel{border-color:var(--accent)}
 .cth.sel::after{content:"★";position:absolute;right:3px;bottom:2px;color:var(--star);font-size:18px;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.orow{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;margin-bottom:8px}
+.orow.first{border-color:var(--star);background:rgba(245,159,0,.08)}
+.orow .th{flex:0 0 auto;width:60px;height:60px;border-radius:10px;overflow:hidden;background:var(--line)}
+.orow .th img{width:100%;height:100%;object-fit:cover;display:block}
+.orow .lb{flex:1;font-size:14px;font-weight:600;min-width:0}
+.orow .lb small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.orow button{width:44px;height:44px;border-radius:12px;background:var(--line);font-size:18px;display:grid;place-items:center}
+.orow button:disabled{opacity:.3}
+.orow button.cv{color:var(--star)}
 </style>
 </head>
 <body>
@@ -274,6 +283,7 @@ const esc = s => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 function h(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
+    if (v == null) continue;
     if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
   }
   for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
@@ -520,12 +530,12 @@ $('file').addEventListener('change', async e => {
   else $('toast').classList.add('hidden');
   await loadFiles();
 });
-async function uploadFile(file, parent = folderId, name = file.name) {
+async function uploadFile(file, parent = folderId, name = file.name, props = null) {
   const type = file.type || 'application/octet-stream';
   const init = await api(`${UPLOAD}/files?uploadType=resumable&fields=id`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': type },
-    body: JSON.stringify({ name, parents: [parent] })
+    body: JSON.stringify({ name, parents: [parent], ...(props ? { appProperties: props } : {}) })
   });
   const loc = init.headers.get('Location');
   if (!loc) throw new Error('Pas d\'URL d\'envoi');
@@ -633,7 +643,7 @@ $('vdel').addEventListener('click', async () => {
 const REAL_NAME = 'Mes réalisations';
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const RF = 'id,name,description,appProperties,createdTime,modifiedTime';
-const PF = 'id,name,mimeType,thumbnailLink,createdTime,modifiedTime,size';
+const PF = 'id,name,mimeType,thumbnailLink,createdTime,modifiedTime,size,appProperties';
 const JSONH = { 'Content-Type': 'application/json' };
 let realRoot = null, reals = [], realsLoaded = false, curR = null;
 const photosCache = new Map();
@@ -680,6 +690,8 @@ async function getPhotos(rid, force) {
     const r = await (await api(`${API}/files?q=${encodeURIComponent(q)}&fields=nextPageToken,files(${PF})&pageSize=200&orderBy=createdTime${pt ? '&pageToken=' + pt : ''}`)).json();
     out = out.concat(r.files); pt = r.nextPageToken;
   } while (pt);
+  const o = p => { const v = p.appProperties && p.appProperties.o; return v === undefined ? 1e6 : +v; };
+  out.sort((a, b) => (o(a) - o(b)) || a.createdTime.localeCompare(b.createdTime));
   photosCache.set(rid, out); return out;
 }
 
@@ -730,7 +742,7 @@ async function renderDetail(force) {
   let photos = [];
   try { photos = await getPhotos(r.id, force); } catch (e) { toast('Erreur : ' + e.message, 4000); }
   if (curR !== r) return;
-  const i = rinfo(r), cover = photos.find(p => p.id === i.cover) || photos[0];
+  const i = rinfo(r); photos = orderedPhotos(r, photos); const cover = photos[0];
 
   const hero = h('div', { class: 'rhero' });
   if (cover) {
@@ -757,7 +769,7 @@ async function renderDetail(force) {
     const mark = p.id === coverId ? h('span', { class: 'cbadge' }, '★ Couverture') :
       h('button', { class: 'cset', 'aria-label': 'Définir comme photo de couverture', title: 'Définir comme couverture', onclick: async e => {
         e.stopPropagation();
-        try { await patchReal(r, { appProperties: { cover: p.id } }); toast('Photo de couverture définie ✔'); render(); renderDetail(); } catch (err) { toast('Échec : ' + err.message, 4000); }
+        try { await setCover(r, p); toast('Photo de couverture définie ✔'); render(); renderDetail(true); } catch (err) { toast('Échec : ' + err.message, 4000); }
       } }, icon(IC.star));
     gal.append(h('div', { class: 'gwrap' }, tile, mark));
   });
@@ -771,7 +783,7 @@ async function renderDetail(force) {
 $('rfile').addEventListener('change', async e => {
   const picked = [...e.target.files]; e.target.value = '';
   if (!picked.length || !curR) return;
-  const r = curR; await addPhotos(r, picked);
+  const r = curR; await addPhotos(r, picked, -1, (photosCache.get(r.id) || []).length);
   if (curR === r) renderDetail(true);
 });
 // Réduit la photo (1800 px max, JPEG) avant l'envoi : plus rapide et moins de place sur Drive.
@@ -786,13 +798,30 @@ async function shrink(file, max = 1800) {
   } catch {}
   return file;
 }
-async function addPhotos(r, picked, coverIdx = -1) {
+// Ordre d'affichage : la couverture d'abord, puis les autres dans l'ordre choisi.
+function orderedPhotos(r, photos) {
+  const c = photos.find(p => p.id === rinfo(r).cover);
+  return c ? [c, ...photos.filter(p => p !== c)] : photos.slice();
+}
+// Enregistre l'ordre dans Drive (propriété "o" de chaque photo) ; la 1re photo devient la couverture.
+async function saveOrder(r, ordered) {
+  await Promise.all(ordered.map((p, k) => (p.appProperties && p.appProperties.o === String(k)) ? null :
+    api(`${API}/files/${p.id}?fields=id`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ appProperties: { o: String(k) } }) })
+      .then(() => { (p.appProperties = p.appProperties || {}).o = String(k); })));
+  await patchReal(r, { appProperties: { cover: ordered.length ? ordered[0].id : null } });
+  photosCache.delete(r.id);
+}
+async function setCover(r, p) {
+  const ordered = orderedPhotos(r, photosCache.get(r.id) || await getPhotos(r.id));
+  await saveOrder(r, [p, ...ordered.filter(x => x.id !== p.id)]);
+}
+async function addPhotos(r, picked, coverIdx = -1, base = 0) {
   const ids = []; let n = 0;
   for (let i = 0; i < picked.length; i++) {
     toast(`Envoi photo ${i + 1}/${picked.length}…`, 0);
     try {
       const b = await shrink(picked[i]), isJpg = b !== picked[i];
-      const id = await uploadFile(b, r.id, isJpg ? `photo-${Date.now()}-${i}.jpg` : picked[i].name);
+      const id = await uploadFile(b, r.id, isJpg ? `photo-${Date.now()}-${i}.jpg` : picked[i].name, { o: String(base + i) });
       ids[i] = id; n++;
     } catch (e) { toast('Échec : ' + e.message, 4000); await new Promise(res => setTimeout(res, 1200)); }
   }
@@ -834,7 +863,7 @@ $('lbclose').append(icon(IC.close)); $('lbcover').append(icon(IC.star)); $('lbsh
 $('lbclose').addEventListener('click', () => history.back());
 $('lbcover').addEventListener('click', async () => {
   const p = lbPhotos[lbIdx], r = curR; if (!p || !r) return;
-  try { await patchReal(r, { appProperties: { cover: p.id } }); updateLbCount(); toast('Photo de couverture définie ✔'); renderDetail(); } catch (e) { toast('Échec : ' + e.message, 4000); }
+  try { await setCover(r, p); toast('Photo de couverture définie ✔'); render(); history.back(); renderDetail(true); } catch (e) { toast('Échec : ' + e.message, 4000); }
 });
 $('lbshare').addEventListener('click', async () => {
   const p = lbPhotos[lbIdx]; if (!p) return;
@@ -870,20 +899,29 @@ function openRealSheet(r) {
   const picInfo = h('div', { class: 'hint' }, 'Aucune photo sélectionnée');
   pic.addEventListener('change', () => {
     pics = [...pic.files]; picInfo.textContent = pics.length ? `${pics.length} photo(s) sélectionnée(s)` : 'Aucune photo sélectionnée';
-    strip.replaceChildren(); sel = 0; coverBox.classList.toggle('hidden', !pics.length);
-    pics.forEach((f, k) => { const c = h('button', { type: 'button', class: 'cth', onclick: () => { sel = k; paintStrip(); } }, h('img', { src: URL.createObjectURL(f), alt: '' })); c._k = k; strip.append(c); });
-    paintStrip();
+    items = pics.map(file => ({ file })); coverBox.classList.toggle('hidden', !pics.length); paintList();
   });
-  // Choix explicite de la photo de couverture
-  const existing = isNew ? [] : (photosCache.get(r.id) || []);
-  let sel = isNew ? 0 : (i.cover || (existing[0] && existing[0].id) || '');
-  const strip = h('div', { class: 'cstrip' });
-  const paintStrip = () => [...strip.children].forEach(c => c.classList.toggle('sel', c._k === sel));
-  const coverBox = h('div', { class: existing.length ? '' : 'hidden' }, h('label', {}, 'Photo de couverture (touchez pour choisir)'), strip);
-  existing.forEach(p => {
-    const c = h('button', { type: 'button', class: 'cth', onclick: () => { sel = p.id; paintStrip(); } }); c._k = p.id; c._f = p; strip.append(c); loadThumb(c);
-  });
-  paintStrip();
+  // Photos : couverture + ordre (la 1re de la liste est la couverture)
+  const orig = isNew ? [] : orderedPhotos(r, photosCache.get(r.id) || []);
+  let items = orig.map(p => ({ p }));
+  const list = h('div', {});
+  const coverBox = h('div', { class: items.length ? '' : 'hidden' }, h('label', {}, 'Couverture et ordre des photos'),
+    h('div', { class: 'hint' }, 'La 1re photo est la couverture. Utilisez ▲ ▼ pour ordonner, ★ pour choisir la couverture.'), list);
+  const move = (k, d) => { const j = k + d; if (j < 0 || j >= items.length) return; [items[k], items[j]] = [items[j], items[k]]; paintList(); };
+  const toFirst = k => { items.unshift(items.splice(k, 1)[0]); paintList(); };
+  function paintList() {
+    list.replaceChildren();
+    items.forEach((it, k) => {
+      const th = h('div', { class: 'th' });
+      if (it.file) th.append(h('img', { src: it.url || (it.url = URL.createObjectURL(it.file)), alt: '' })); else { th._f = it.p; loadThumb(th); }
+      list.append(h('div', { class: 'orow' + (k === 0 ? ' first' : '') }, th,
+        h('div', { class: 'lb' }, k === 0 ? '★ Couverture' : 'Photo ' + (k + 1), h('small', {}, k === 0 ? 'Affichée en grand' : '')),
+        k > 0 ? h('button', { type: 'button', class: 'cv', 'aria-label': 'Choisir comme couverture', onclick: () => toFirst(k) }, '★') : null,
+        h('button', { type: 'button', 'aria-label': 'Monter', disabled: k === 0 ? '' : null, onclick: () => move(k, -1) }, '▲'),
+        h('button', { type: 'button', 'aria-label': 'Descendre', disabled: k === items.length - 1 ? '' : null, onclick: () => move(k, 1) }, '▼')));
+    });
+  }
+  paintList();
   const save = h('button', { class: 'btn', type: 'button' }, isNew ? 'Créer' : 'Enregistrer');
   const cancel = h('button', { class: 'btn secondary', type: 'button', onclick: closeSheet }, 'Annuler');
   const panel = h('div', { class: 'panel' }, h('h3', {}, isNew ? 'Nouvelle réalisation' : 'Modifier la réalisation'),
@@ -906,11 +944,12 @@ function openRealSheet(r) {
         const meta = await (await api(`${API}/files?fields=${RF}`, { method: 'POST', headers: JSONH,
           body: JSON.stringify({ name, mimeType: FOLDER_MIME, parents: [root], description: notes.value, appProperties: recipe.value ? { ...ap, recipe: recipe.value } : ap }) })).json();
         reals.push(meta); closeSheet();
-        if (pics.length) await addPhotos(meta, pics, sel);
+        if (items.length) await addPhotos(meta, items.map(it => it.file), 0);
         render(); openReal(meta.id);
       } else {
-        await patchReal(r, { name, description: notes.value, appProperties: { ...ap, recipe: recipe.value || null, ...(existing.length && sel ? { cover: sel } : {}) } });
-        closeSheet(); render(); renderDetail(); toast('Enregistré ✔');
+        await patchReal(r, { name, description: notes.value, appProperties: { ...ap, recipe: recipe.value || null } });
+        if (items.length && items.some((it, k) => it.p !== orig[k])) { toast('Enregistrement de l\'ordre…', 0); await saveOrder(r, items.map(it => it.p)); }
+        closeSheet(); render(); renderDetail(true); toast('Enregistré ✔');
       }
     } catch (e) { save.disabled = false; save.textContent = isNew ? 'Créer' : 'Enregistrer'; toast('Échec : ' + e.message, 5000); }
   };
