@@ -228,6 +228,26 @@ header{padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:0;b
 .rate button.on svg{fill:var(--star);stroke:var(--star)}
 .rate button{display:grid;place-items:center}
 .sec .btn svg{width:16px;height:16px}
+
+.rgrad,.rinfo{pointer-events:none}
+.rhero img{cursor:pointer}
+.heroplay{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:2;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(20,15,10,.5);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:2px solid rgba(255,255,255,.7)}
+.heroplay svg{width:34px;height:34px;fill:#fff;margin-left:4px}
+.rplay{position:absolute;left:10px;top:10px;z-index:2;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(20,15,10,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);pointer-events:none}
+.rplay svg{width:14px;height:14px;fill:#fff;margin-left:2px}
+.vph{display:grid;place-items:center;min-height:120px;height:100%;color:#fff;background:linear-gradient(135deg,#3b3028,#1d1713)}
+.vph svg{width:34px;height:34px;fill:#fff;opacity:.85}
+.gtile .vph{min-height:140px}
+.vbadge{position:absolute;left:8px;bottom:8px;display:inline-flex;align-items:center;gap:5px;background:rgba(20,15,10,.6);color:#fff;font-size:12px;font-weight:600;border-radius:999px;padding:4px 10px;pointer-events:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.vbadge svg{width:11px;height:11px;fill:#fff}
+.orow .th .vph{min-height:0}.orow .th .vph svg{width:22px;height:22px}
+.vslide{position:relative;width:100%;height:100%;display:grid;place-items:center}
+.vposter{max-width:100%;max-height:100%;object-fit:contain;opacity:.7}
+.bigplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.2);border:2px solid #fff;color:#fff;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.bigplay svg{width:38px;height:38px;fill:#fff;margin-left:5px}
+.vstat{position:absolute;left:16px;right:16px;bottom:calc(30px + env(safe-area-inset-bottom));text-align:center;color:#fff;font-size:14px;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+.vstat a{color:#ffd166}
+.vplayer{width:100%;max-height:100%;background:#000}
 </style>
 </head>
 <body>
@@ -325,7 +345,7 @@ header{padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:0;b
   <div id="lbtrack"></div>
 </div>
 <div id="sheet" class="hidden"></div>
-<input type="file" id="rfile" accept="image/*" multiple class="hidden">
+<input type="file" id="rfile" accept="image/*,video/*" multiple class="hidden">
 
 <div id="install" class="hidden">
   <div class="t" id="installTxt"></div>
@@ -375,6 +395,7 @@ function show(id) { for (const s of ['loading', 'login', 'app']) $(s).classList.
 function fmtSize(n) { n = +n; if (!n) return ''; return n > 1e6 ? (n / 1e6).toFixed(1) + ' Mo' : Math.max(1, Math.round(n / 1e3)) + ' Ko'; }
 const isPdf = f => f.mimeType === 'application/pdf' || /\.pdf$/i.test(f.name);
 const isImg = f => (f.mimeType || '').startsWith('image/');
+const isVid = f => (f.mimeType || '').startsWith('video/');
 const ext = f => ((f.name.match(/\.([a-z0-9]+)$/i) || [, '?'])[1]).toUpperCase().slice(0, 4);
 
 
@@ -394,6 +415,7 @@ const IC = {
   chef: '<path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/>',
   book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
   camera: '<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>',
+  play: '<polygon points="6 3 20 12 6 21 6 3"/>',
   utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>'
 };
 function starsEl(n) {
@@ -631,7 +653,27 @@ $('file').addEventListener('change', async e => {
   else $('toast').classList.add('hidden');
   await loadFiles();
 });
-async function uploadFile(file, parent = folderId, name = file.name, props = null) {
+const CHUNK = 8 * 1024 * 1024;   // multiple de 256 Ko, requis par Drive
+// Envoi par morceaux (reprise automatique de chaque morceau) pour les gros fichiers / vidéos.
+async function putChunks(loc, file, onPct) {
+  let off = 0;
+  while (off < file.size) {
+    const end = Math.min(off + CHUNK, file.size);
+    let ok = false, res;
+    for (let t = 0; t < 4 && !ok; t++) {
+      try {
+        res = await fetch(loc, { method: 'PUT', headers: { 'Content-Range': `bytes ${off}-${end - 1}/${file.size}` }, body: file.slice(off, end) });
+        ok = res.status === 308 || res.ok;
+      } catch {}
+      if (!ok) await new Promise(r => setTimeout(r, 1000 * (t + 1)));
+    }
+    if (!ok) throw new Error('envoi interrompu (réseau)');
+    off = end; onPct && onPct(Math.round(off / file.size * 100));
+    if (res.ok) return (await res.json()).id;
+  }
+  throw new Error('envoi incomplet');
+}
+async function uploadFile(file, parent = folderId, name = file.name, props = null, onPct = null) {
   const type = file.type || 'application/octet-stream';
   const init = await api(`${UPLOAD}/files?uploadType=resumable&fields=id`, {
     method: 'POST',
@@ -640,8 +682,10 @@ async function uploadFile(file, parent = folderId, name = file.name, props = nul
   });
   const loc = init.headers.get('Location');
   if (!loc) throw new Error('Pas d\'URL d\'envoi');
+  if (file.size > CHUNK) return putChunks(loc, file, onPct);
   const r = await fetch(loc, { method: 'PUT', headers: { 'Content-Type': type }, body: file });
   if (!r.ok) throw new Error('Erreur ' + r.status);
+  onPct && onPct(100);
   return (await r.json()).id;
 }
 
@@ -777,7 +821,7 @@ async function loadReals() {
 }
 async function getPhotos(rid, force) {
   if (!force && photosCache.has(rid)) return photosCache.get(rid);
-  const q = `'${rid}' in parents and trashed=false and mimeType contains 'image/'`;
+  const q = `'${rid}' in parents and trashed=false and (mimeType contains 'image/' or mimeType contains 'video/')`;
   let out = [], pt = '';
   do {
     const r = await (await api(`${API}/files?q=${encodeURIComponent(q)}&fields=nextPageToken,files(${PF})&pageSize=200&orderBy=createdTime${pt ? '&pageToken=' + pt : ''}`)).json();
@@ -810,8 +854,9 @@ function realCard(r) {
   const i = rinfo(r);
   const cov = h('div', { class: 'rcover' }, icon(IC.utensils)); cov._rid = r.id; cov._r = r;
   const cnt = h('span', { class: 'rcount' }); cov._cnt = cnt;
+  const play = h('span', { class: 'rplay hidden' }, icon(IC.play)); cov._play = play;
   thumbObs3.observe(cov);
-  return h('div', { class: 'rcard', role: 'button', onclick: () => openReal(r.id) }, cov, cnt,
+  return h('div', { class: 'rcard', role: 'button', onclick: () => openReal(r.id) }, cov, cnt, play,
     h('div', { class: 'rover' }, h('div', { class: 'rtitle' }, r.name),
       h('div', { class: 'rsub' }, fmtDate(i.date), i.rating ? ' · ' : '', i.rating ? starsEl(i.rating) : null)));
 }
@@ -819,6 +864,7 @@ async function loadRealCover(el) {
   const ph = await getPhotos(el._rid).catch(() => []);
   const i = rinfo(el._r), c = ph.find(p => p.id === i.cover) || ph[0];
   if (el._cnt) { el._cnt.replaceChildren(); if (ph.length) el._cnt.append(icon(IC.camera), String(ph.length)); }
+  if (el._play) el._play.classList.toggle('hidden', !(c && isVid(c)));
   if (c) { el._f = c; loadThumb(el); }
 }
 
@@ -840,8 +886,9 @@ async function renderDetail(force) {
 
   const hero = h('div', { class: 'rhero' });
   if (cover) {
-    const img = h('img', { alt: '', decoding: 'async' }); hero.append(img);
-    getBlob(cover).then(b => { if (curR === r) img.src = URL.createObjectURL(b); }).catch(() => {});
+    const img = h('img', { alt: '', decoding: 'async', onclick: () => openLightbox(photos, 0) }); hero.append(img);
+    (isVid(cover) ? posterBlob(cover) : getBlob(cover)).then(b => { if (b && curR === r) img.src = URL.createObjectURL(b); }).catch(() => {});
+    if (isVid(cover)) hero.append(h('button', { class: 'heroplay', 'aria-label': 'Lire la vidéo', onclick: () => openLightbox(photos, 0) }, icon(IC.play)));
   } else hero.append(h('div', { class: 'em' }, icon(IC.utensils)));
   const back = h('button', { class: 'glass', 'aria-label': 'Retour', onclick: () => history.back() }, icon(IC.back));
   const edit = h('button', { class: 'glass', 'aria-label': 'Modifier', onclick: () => openRealSheet(r) }, icon(IC.edit));
@@ -849,7 +896,9 @@ async function renderDetail(force) {
     h('div', { class: 'rinfo' }, h('h1', {}, r.name),
       h('div', { class: 'rmeta' }, h('span', {}, fmtDate(i.date)), i.rating ? h('span', { class: 'rstars' }, starsEl(i.rating)) : null)));
 
-  const chips = h('div', { class: 'chips' }, h('span', { class: 'chip' }, icon(IC.camera), `${photos.length} photo${photos.length > 1 ? 's' : ''}`));
+  const nv = photos.filter(isVid).length, np = photos.length - nv;
+  const cnt = [np ? `${np} photo${np > 1 ? 's' : ''}` : '', nv ? `${nv} vidéo${nv > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || '0 photo';
+  const chips = h('div', { class: 'chips' }, h('span', { class: 'chip' }, icon(IC.camera), cnt));
   const rec = i.recipe && files.find(f => f.id === i.recipe);
   if (rec) chips.append(h('button', { class: 'chip accent', onclick: () => openFile(rec) }, icon(IC.book), 'Voir la recette'));
 
@@ -860,18 +909,19 @@ async function renderDetail(force) {
   const coverId = cover ? cover.id : '';
   photos.forEach((p, idx) => {
     const tile = h('div', { class: 'gtile', onclick: () => openLightbox(photos, idx) }); tile._f = p; thumbObs2.observe(tile);
+    if (isVid(p)) tile.append(h('div', { class: 'vph' }, icon(IC.play)));
     const mark = p.id === coverId ? h('span', { class: 'cbadge' }, icon(IC.star), 'Couverture') :
       h('button', { class: 'cset', 'aria-label': 'Définir comme photo de couverture', title: 'Définir comme couverture', onclick: async e => {
         e.stopPropagation();
         try { await setCover(r, p); toast('Photo de couverture définie'); renderRealsView(); renderDetail(true); } catch (err) { toast('Échec : ' + err.message, 4000); }
       } }, icon(IC.star));
-    gal.append(h('div', { class: 'gwrap' }, tile, mark));
+    gal.append(h('div', { class: 'gwrap' }, tile, mark, isVid(p) ? h('span', { class: 'vbadge' }, icon(IC.play), 'Vidéo') : null));
   });
-  const addBtn = h('button', { class: 'btn', onclick: () => $('rfile').click() }, icon(IC.plus), 'Photos');
+  const addBtn = h('button', { class: 'btn', onclick: () => $('rfile').click() }, icon(IC.plus), 'Ajouter');
   const body = h('div', { class: 'rbody' }, chips,
     h('div', { class: 'sec' }, h('h2', {}, 'Mes notes')), notes,
     h('div', { class: 'sec' }, h('h2', {}, 'Galerie'), addBtn),
-    photos.length ? gal : h('div', { class: 'hint' }, 'Aucune photo pour l\'instant. Touchez « + Photos » pour en ajouter.'));
+    photos.length ? gal : h('div', { class: 'hint' }, 'Aucun média pour l\'instant. Touchez « Ajouter » pour importer photos et vidéos.'));
   root.replaceChildren(hero, body); root.scrollTop = keep;
 }
 $('rfile').addEventListener('change', async e => {
@@ -912,17 +962,19 @@ async function setCover(r, p) {
 async function addPhotos(r, picked, coverIdx = -1, base = 0) {
   const ids = []; let n = 0;
   for (let i = 0; i < picked.length; i++) {
-    toast(`Envoi photo ${i + 1}/${picked.length}…`, 0);
+    const vid = (picked[i].type || '').startsWith('video/') || /\.(mov|mp4|m4v)$/i.test(picked[i].name);
+    const msg = pct => toast(`Envoi ${i + 1}/${picked.length}${vid ? ' (vidéo)' : ''}…${pct != null ? ' ' + pct + ' %' : ''}`, 0);
+    msg(vid ? 0 : null);
     try {
-      const b = await shrink(picked[i]), isJpg = b !== picked[i];
-      const id = await uploadFile(b, r.id, isJpg ? `photo-${Date.now()}-${i}.jpg` : picked[i].name, { o: String(base + i) });
+      const b = vid ? picked[i] : await shrink(picked[i]), isJpg = !vid && b !== picked[i];
+      const id = await uploadFile(b, r.id, isJpg ? `photo-${Date.now()}-${i}.jpg` : picked[i].name, { o: String(base + i) }, vid ? msg : null);
       ids[i] = id; n++;
     } catch (e) { toast('Échec : ' + e.message, 4000); await new Promise(res => setTimeout(res, 1200)); }
   }
   photosCache.delete(r.id);
   const first = ids.find(Boolean), chosen = (coverIdx >= 0 && ids[coverIdx]) || first;
   if (chosen && (coverIdx >= 0 || !rinfo(r).cover)) await patchReal(r, { appProperties: { cover: chosen } });
-  n ? toast(`${n} photo${n > 1 ? 's' : ''} ajoutée${n > 1 ? 's' : ''}`) : $('toast').classList.add('hidden');
+  n ? toast(`${n} fichier${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''}`) : $('toast').classList.add('hidden');
   return first;
 }
 async function patchReal(r, body) {
@@ -931,6 +983,50 @@ async function patchReal(r, body) {
 }
 
 /* ---------- Plein écran ---------- */
+async function posterBlob(f) {
+  const key = f.id + ':' + f.modifiedTime + ':h';
+  let b = await idbGet(key); if (b) return b;
+  if (f.thumbnailLink) {
+    try { b = await (await api(f.thumbnailLink.replace(/=s\d+$/, '=s1200'))).blob(); if (b.type.startsWith('image/') && b.size > 200) { idbPut(key, b); return b; } } catch {}
+  }
+  return null;
+}
+const vidCache = new Map(), VID_MAX = 300e6;
+async function downloadVideo(p, onPct) {
+  if (vidCache.has(p.id)) return vidCache.get(p.id);
+  const r = await api(`${API}/files/${p.id}?alt=media`);
+  const total = +p.size || +r.headers.get('content-length') || 0;
+  let type = r.headers.get('content-type') || ''; if (!type.startsWith('video/')) type = p.mimeType;
+  let blob;
+  if (r.body && r.body.getReader) {
+    const rd = r.body.getReader(), parts = []; let got = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onPct && total && onPct(Math.min(99, Math.round(got / total * 100))); }
+    blob = new Blob(parts, { type });
+  } else blob = await r.blob();
+  vidCache.clear(); vidCache.set(p.id, blob); return blob;
+}
+function videoSlide(sl, p) {
+  const status = h('div', { class: 'vstat' });
+  const poster = h('img', { alt: '', class: 'vposter' });
+  posterBlob(p).then(b => { if (b) poster.src = URL.createObjectURL(b); });
+  const btn = h('button', { class: 'bigplay', 'aria-label': 'Lire la vidéo' }, icon(IC.play));
+  const wrap = h('div', { class: 'vslide' }, poster, btn, status);
+  btn.onclick = async () => {
+    if (+p.size > VID_MAX) {
+      status.replaceChildren('Vidéo trop volumineuse pour la lecture dans l\'appli (', fmtSize(p.size), '). ', h('a', { href: 'https://drive.google.com/file/d/' + p.id + '/view', target: '_blank', rel: 'noopener' }, 'Ouvrir dans Drive'));
+      return;
+    }
+    btn.classList.add('hidden'); status.textContent = 'Chargement… 0 %';
+    try {
+      const b = await downloadVideo(p, pct => { status.textContent = `Chargement… ${pct} %`; });
+      const v = h('video', { src: URL.createObjectURL(b), controls: '', playsinline: '', preload: 'auto', class: 'vplayer' });
+      v.setAttribute('playsinline', ''); v.playsInline = true;
+      v.addEventListener('error', () => { sl.replaceChildren(h('div', { class: 'vstat' }, 'Ce format vidéo ne peut pas être lu ici. Enregistrez-le avec le bouton partage ou ouvrez-le dans Drive.')); });
+      sl.replaceChildren(v); v.play().catch(() => {});
+    } catch (e) { btn.classList.remove('hidden'); status.textContent = 'Échec : ' + e.message; }
+  };
+  sl.replaceChildren(wrap);
+}
 let lbPhotos = [], lbIdx = 0, lbObs = null;
 function openLightbox(photos, idx) {
   lbPhotos = photos; lbIdx = idx;
@@ -939,6 +1035,7 @@ function openLightbox(photos, idx) {
   lbObs = new IntersectionObserver((es, o) => es.forEach(en => {
     if (!en.isIntersecting) return; o.unobserve(en.target);
     const sl = en.target;
+    if (isVid(sl._p)) return videoSlide(sl, sl._p);
     getBlob(sl._p).then(b => sl.replaceChildren(h('img', { src: URL.createObjectURL(b), alt: '' }))).catch(() => sl.replaceChildren(h('div', { class: 'hint' }, 'Photo indisponible')));
   }), { root: track, rootMargin: '0px 100% 0px 100%' });
   photos.forEach(p => { const sl = h('div', { class: 'lbslide' }, h('div', { class: 'spin' })); sl._p = p; track.append(sl); lbObs.observe(sl); });
@@ -961,15 +1058,16 @@ $('lbcover').addEventListener('click', async () => {
 });
 $('lbshare').addEventListener('click', async () => {
   const p = lbPhotos[lbIdx]; if (!p) return;
-  const b = await getBlob(p), file = new File([b], p.name, { type: b.type || p.mimeType });
+  let b; try { b = isVid(p) ? await downloadVideo(p, pct => toast(`Préparation… ${pct} %`, 0)) : await getBlob(p); } catch (e) { toast('Échec : ' + e.message, 4000); return; }
+  const file = new File([b], p.name, { type: b.type || p.mimeType });
   if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const a = h('a', { href: URL.createObjectURL(b), download: p.name }); document.body.append(a); a.click(); a.remove();
 });
 $('lbdel').addEventListener('click', async () => {
-  const p = lbPhotos[lbIdx], r = curR; if (!p || !r || !confirm('Supprimer cette photo ?')) return;
+  const p = lbPhotos[lbIdx], r = curR; if (!p || !r || !confirm(isVid(p) ? 'Supprimer cette vidéo ?' : 'Supprimer cette photo ?')) return;
   try {
     await api(`${API}/files/${p.id}?fields=id`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ trashed: true }) });
-    blobCache.delete(p.id); photosCache.delete(r.id);
+    blobCache.delete(p.id); vidCache.delete(p.id); photosCache.delete(r.id);
     if (rinfo(r).cover === p.id) await patchReal(r, { appProperties: { cover: null } });
     history.back(); renderDetail(true); toast('Photo supprimée');
   } catch (e) { toast('Échec : ' + e.message, 4000); }
@@ -989,17 +1087,17 @@ function openRealSheet(r) {
   const recipe = h('select', { class: 'fld' }, h('option', { value: '' }, '— Aucune —'),
     files.filter(isPdf).sort((a, b) => a.name.localeCompare(b.name, 'fr')).map(f => { const o = h('option', { value: f.id }, f.name.replace(/\.pdf$/i, '')); if (f.id === i.recipe) o.selected = true; return o; }));
   const notes = h('textarea', { class: 'fld', placeholder: 'Astuces, modifications, avis de la famille…' }, r ? (r.description || '') : '');
-  const pic = h('input', { type: 'file', accept: 'image/*', multiple: '', class: 'hidden' });
-  const picInfo = h('div', { class: 'hint' }, 'Aucune photo sélectionnée');
+  const pic = h('input', { type: 'file', accept: 'image/*,video/*', multiple: '', class: 'hidden' });
+  const picInfo = h('div', { class: 'hint' }, 'Aucun fichier sélectionné');
   pic.addEventListener('change', () => {
-    pics = [...pic.files]; picInfo.textContent = pics.length ? `${pics.length} photo(s) sélectionnée(s)` : 'Aucune photo sélectionnée';
+    pics = [...pic.files]; picInfo.textContent = pics.length ? `${pics.length} fichier(s) sélectionné(s)` : 'Aucun fichier sélectionné';
     items = pics.map(file => ({ file })); coverBox.classList.toggle('hidden', !pics.length); paintList();
   });
   // Photos : couverture + ordre (la 1re de la liste est la couverture)
   const orig = isNew ? [] : orderedPhotos(r, photosCache.get(r.id) || []);
   let items = orig.map(p => ({ p }));
   const list = h('div', {});
-  const coverBox = h('div', { class: items.length ? '' : 'hidden' }, h('label', {}, 'Couverture et ordre des photos'),
+  const coverBox = h('div', { class: items.length ? '' : 'hidden' }, h('label', {}, 'Couverture et ordre des photos et vidéos'),
     h('div', { class: 'hint' }, 'La 1re photo est la couverture. Utilisez les flèches pour ordonner et l\'étoile pour choisir la couverture.'), list);
   const move = (k, d) => { const j = k + d; if (j < 0 || j >= items.length) return; [items[k], items[j]] = [items[j], items[k]]; paintList(); };
   const toFirst = k => { items.unshift(items.splice(k, 1)[0]); paintList(); };
@@ -1007,9 +1105,10 @@ function openRealSheet(r) {
     list.replaceChildren();
     items.forEach((it, k) => {
       const th = h('div', { class: 'th' });
-      if (it.file) th.append(h('img', { src: it.url || (it.url = URL.createObjectURL(it.file)), alt: '' })); else { th._f = it.p; loadThumb(th); }
+      const vid = it.file ? (it.file.type || '').startsWith('video/') : isVid(it.p);
+      if (it.file && !vid) th.append(h('img', { src: it.url || (it.url = URL.createObjectURL(it.file)), alt: '' })); else if (it.file) th.append(h('div', { class: 'vph' }, icon(IC.play))); else { th._f = it.p; loadThumb(th); }
       list.append(h('div', { class: 'orow' + (k === 0 ? ' first' : '') }, th,
-        h('div', { class: 'lb' }, k === 0 ? [icon(IC.star), ' Couverture'] : 'Photo ' + (k + 1), h('small', {}, k === 0 ? 'Affichée en grand' : '')),
+        h('div', { class: 'lb' }, k === 0 ? [icon(IC.star), ' Couverture'] : (vid ? 'Vidéo ' : 'Photo ') + (k + 1), h('small', {}, k === 0 ? 'Affichée en grand' : '')),
         k > 0 ? h('button', { type: 'button', class: 'cv', 'aria-label': 'Choisir comme couverture', onclick: () => toFirst(k) }, icon(IC.star)) : null,
         h('button', { type: 'button', 'aria-label': 'Monter', disabled: k === 0 ? '' : null, onclick: () => move(k, -1) }, icon(IC.up)),
         h('button', { type: 'button', 'aria-label': 'Descendre', disabled: k === items.length - 1 ? '' : null, onclick: () => move(k, 1) }, icon(IC.down))));
@@ -1021,7 +1120,7 @@ function openRealSheet(r) {
   const panel = h('div', { class: 'panel' }, h('h3', {}, isNew ? 'Nouvelle réalisation' : 'Modifier la réalisation'),
     h('label', {}, 'Titre'), title, h('label', {}, 'Date'), date, h('label', {}, 'Ma note'), rate,
     h('label', {}, 'Recette utilisée (facultatif)'), recipe, h('label', {}, 'Mes notes'), notes);
-  if (isNew) panel.append(h('label', {}, 'Photos'), h('button', { class: 'btn secondary', type: 'button', onclick: () => pic.click() }, icon(IC.camera), 'Choisir des photos'), pic, picInfo);
+  if (isNew) panel.append(h('label', {}, 'Photos et vidéos'), h('button', { class: 'btn secondary', type: 'button', onclick: () => pic.click() }, icon(IC.camera), 'Choisir photos / vidéos'), pic, picInfo);
   panel.append(coverBox);
   panel.append(h('div', { class: 'prow' }, cancel, save));
   if (!isNew) panel.append(h('div', { class: 'prow' }, h('button', { class: 'btn danger', type: 'button', onclick: () => delReal(r) }, 'Supprimer cette réalisation')));
