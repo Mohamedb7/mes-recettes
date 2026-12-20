@@ -192,7 +192,7 @@ textarea.fld{min-height:130px;resize:vertical;line-height:1.5}
 
 header{padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:0;background:var(--bg)}
 .ttl{flex:1;min-width:0}
-.hlogo{width:40px;height:40px;border-radius:11px;flex:0 0 auto;box-shadow:0 3px 10px rgba(217,72,15,.3)}
+.navlogo{position:absolute;left:50%;top:-20px;transform:translateX(-50%);z-index:2;width:54px;height:54px;border-radius:17px;border:3px solid var(--card);box-shadow:0 6px 16px rgba(217,72,15,.35);pointer-events:none}
 .ttl h1{margin:0;font:800 29px/1.1 ui-serif,"New York",Georgia,serif;letter-spacing:-.3px}
 .ttl p{margin:3px 0 0;font-size:13px;color:var(--muted)}
 .ttl p:empty{display:none}
@@ -324,7 +324,7 @@ summary{font-weight:600;cursor:pointer}
   <section class="page" id="pgRecipes">
     <header>
       <div class="row">
-        <img class="hlogo" src="logo.svg" alt="" width="40" height="40"><div class="ttl"><h1>Mes recettes</h1><p id="cntR"></p></div>
+        <div class="ttl"><h1>Mes recettes</h1><p id="cntR"></p></div>
         <button class="btn secondary sm" id="importBtn" aria-label="Exporter des recettes"><span data-i="folderup"></span>Exporter</button>
         <button class="iconbtn js-refresh" aria-label="Actualiser" data-i="refresh"></button>
         <button class="iconbtn js-signout" aria-label="Se déconnecter" data-i="logout"></button>
@@ -350,7 +350,7 @@ summary{font-weight:600;cursor:pointer}
   <section class="page hidden" id="pgReal">
     <header>
       <div class="row">
-        <img class="hlogo" src="logo.svg" alt="" width="40" height="40"><div class="ttl"><h1>Mes réalisations</h1><p id="cntM"></p></div>
+        <div class="ttl"><h1>Mes réalisations</h1><p id="cntM"></p></div>
         <button class="btn secondary sm" id="realImportBtn" aria-label="Exporter des photos"><span data-i="folderup"></span>Exporter</button>
         <button class="iconbtn js-refresh" aria-label="Actualiser" data-i="refresh"></button>
         <button class="iconbtn js-signout" aria-label="Se déconnecter" data-i="logout"></button>
@@ -370,6 +370,7 @@ summary{font-weight:600;cursor:pointer}
   </section>
 
   <nav id="tabbar">
+    <img class="navlogo" src="logo.svg" alt="" width="54" height="54">
     <button class="on" data-s="recipes"><span data-i="book"></span><b>Recettes</b></button>
     <button data-s="real"><span data-i="chef"></span><b>Réalisations</b></button>
   </nav>
