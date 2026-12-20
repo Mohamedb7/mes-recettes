@@ -35,7 +35,7 @@ input[type=text]{width:100%;max-width:420px;padding:13px 14px;border-radius:12px
 
 /* Application */
 #app{position:relative;height:100%}
-.page{position:absolute;left:0;right:0;top:0;bottom:calc(104px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.page{position:absolute;left:0;right:0;top:0;bottom:calc(62px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
 header{padding:calc(10px + env(safe-area-inset-top)) 14px 8px;background:var(--bg);border-bottom:1px solid var(--line)}
 .row{display:flex;align-items:center;gap:10px}
 .title{font-size:22px;font-weight:700;flex:1}
@@ -63,7 +63,7 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px 1
 .fav{position:absolute;top:6px;right:6px;width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;display:grid;place-items:center}
 .fav svg{width:20px;height:20px}
 .empty{text-align:center;color:var(--muted);padding:60px 20px}
-.fab{position:fixed;right:18px;bottom:calc(120px + env(safe-area-inset-bottom));z-index:12;width:60px;height:60px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.fab{position:fixed;right:18px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:12;width:60px;height:60px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.3)}
 .fab svg{width:28px;height:28px}
 
 /* Lecteur */
@@ -77,16 +77,16 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px 1
 #vmsg{color:#fff;text-align:center;padding:40px 20px}
 #vbody img.full{max-width:100%;display:block;margin:0 auto}
 
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(120px + env(safe-area-inset-bottom));background:#2b2118;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;max-width:90%;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));background:#2b2118;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;max-width:90%;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .spin{width:34px;height:34px;border:4px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s 1s linear infinite}
 @keyframes s{to{transform:rotate(360deg)}}
 
-#install{position:fixed;left:10px;right:10px;bottom:calc(114px + env(safe-area-inset-bottom));z-index:40;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 12px 12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 6px 22px rgba(0,0,0,.25);font-size:14px}
+#install{position:fixed;left:10px;right:10px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:40;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 12px 12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 6px 22px rgba(0,0,0,.25);font-size:14px}
 #install .t{flex:1;line-height:1.35}
 #install .btn{padding:9px 16px;font-size:15px}
 #install .x{width:32px;height:32px;display:grid;place-items:center;color:var(--muted);font-size:20px}
 #install .ico{display:inline-block;vertical-align:-5px;width:20px;height:20px;margin:0 2px}
-.fab.up{bottom:calc(192px + env(safe-area-inset-bottom))}
+.fab.up{bottom:calc(150px + env(safe-area-inset-bottom))}
 
 .srow{display:flex;gap:8px;margin-top:8px;align-items:center}
 .srow .search{flex:1;margin-top:0;min-width:0}
@@ -192,8 +192,7 @@ textarea.fld{min-height:130px;resize:vertical;line-height:1.5}
 
 header{padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:0;background:var(--bg)}
 .ttl{flex:1;min-width:0}
-.navrow{flex:0 0 100%;display:flex;justify-content:center;align-items:center;height:50px}
-.navlogo{width:42px;height:42px;border-radius:12px;box-shadow:0 3px 9px rgba(217,72,15,.35)}
+.hlogo{width:46px;height:46px;border-radius:13px;flex:0 0 auto;box-shadow:0 4px 12px rgba(217,72,15,.32)}
 .ttl h1{margin:0;font:800 29px/1.1 ui-serif,"New York",Georgia,serif;letter-spacing:-.3px}
 .ttl p{margin:3px 0 0;font-size:13px;color:var(--muted)}
 .ttl p:empty{display:none}
@@ -205,9 +204,9 @@ header{padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:0;b
 .seg button svg{width:17px;height:17px}
 .seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.14)}
 .seg button.on svg{color:var(--accent)}
-#tabbar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;flex-wrap:wrap;align-content:flex-start;height:calc(104px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--card);border-top:1px solid var(--line)}
+#tabbar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;height:calc(62px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--card);border-top:1px solid var(--line)}
 @supports (backdrop-filter:blur(1px)){#tabbar{background:color-mix(in srgb,var(--card) 86%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}}
-#tabbar button{flex:1;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--muted)}
+#tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--muted)}
 #tabbar button b{font-size:11px;font-weight:600}
 #tabbar button svg{width:25px;height:25px;stroke-width:1.8}
 #tabbar button.on{color:var(--accent)}
@@ -325,7 +324,7 @@ summary{font-weight:600;cursor:pointer}
   <section class="page" id="pgRecipes">
     <header>
       <div class="row">
-        <div class="ttl"><h1>Mes recettes</h1><p id="cntR"></p></div>
+        <img class="hlogo" src="logo.svg" alt="" width="46" height="46"><div class="ttl"><h1>Mes recettes</h1><p id="cntR"></p></div>
         <button class="btn secondary sm" id="importBtn" aria-label="Exporter des recettes"><span data-i="folderup"></span>Exporter</button>
         <button class="iconbtn js-refresh" aria-label="Actualiser" data-i="refresh"></button>
         <button class="iconbtn js-signout" aria-label="Se déconnecter" data-i="logout"></button>
@@ -351,7 +350,7 @@ summary{font-weight:600;cursor:pointer}
   <section class="page hidden" id="pgReal">
     <header>
       <div class="row">
-        <div class="ttl"><h1>Mes réalisations</h1><p id="cntM"></p></div>
+        <img class="hlogo" src="logo.svg" alt="" width="46" height="46"><div class="ttl"><h1>Mes réalisations</h1><p id="cntM"></p></div>
         <button class="btn secondary sm" id="realImportBtn" aria-label="Exporter des photos"><span data-i="folderup"></span>Exporter</button>
         <button class="iconbtn js-refresh" aria-label="Actualiser" data-i="refresh"></button>
         <button class="iconbtn js-signout" aria-label="Se déconnecter" data-i="logout"></button>
@@ -371,7 +370,6 @@ summary{font-weight:600;cursor:pointer}
   </section>
 
   <nav id="tabbar">
-    <div class="navrow"><img class="navlogo" src="logo.svg" alt="" width="42" height="42"></div>
     <button class="on" data-s="recipes"><span data-i="book"></span><b>Recettes</b></button>
     <button data-s="real"><span data-i="chef"></span><b>Réalisations</b></button>
   </nav>
