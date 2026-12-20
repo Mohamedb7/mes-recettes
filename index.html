@@ -158,6 +158,16 @@ textarea.fld{min-height:130px;resize:vertical;line-height:1.5}
 .prow .btn{flex:1;padding:13px}
 .btn.danger{background:#e03131}
 .hint{font-size:13px;color:var(--muted);margin-top:6px}
+.gwrap{position:relative;break-inside:avoid;margin-bottom:8px}
+.gwrap .gtile{margin-bottom:0}
+.cbadge{position:absolute;left:8px;top:8px;background:var(--star);color:#2b2118;font-size:12px;font-weight:700;border-radius:999px;padding:4px 10px;box-shadow:0 2px 8px rgba(0,0,0,.35);pointer-events:none}
+.cset{position:absolute;right:8px;top:8px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(20,15,10,.5);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.cset svg{width:19px;height:19px}
+.cstrip{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}.cstrip::-webkit-scrollbar{display:none}
+.cth{flex:0 0 auto;width:78px;height:78px;border-radius:12px;overflow:hidden;background:var(--line);border:3px solid transparent;position:relative}
+.cth img{width:100%;height:100%;object-fit:cover;display:block}
+.cth.sel{border-color:var(--accent)}
+.cth.sel::after{content:"★";position:absolute;right:3px;bottom:2px;color:var(--star);font-size:18px;text-shadow:0 1px 4px rgba(0,0,0,.6)}
 </style>
 </head>
 <body>
@@ -741,8 +751,15 @@ async function renderDetail(force) {
   const notes = h('div', { class: 'notes' + (hasNotes ? '' : ' empty'), onclick: () => !hasNotes && openRealSheet(r) }, hasNotes ? r.description : 'Ajoutez vos notes : astuces, changements, avis de la famille…');
 
   const gal = h('div', { class: 'gallery' });
+  const coverId = cover ? cover.id : '';
   photos.forEach((p, idx) => {
-    const tile = h('div', { class: 'gtile', onclick: () => openLightbox(photos, idx) }); tile._f = p; thumbObs2.observe(tile); gal.append(tile);
+    const tile = h('div', { class: 'gtile', onclick: () => openLightbox(photos, idx) }); tile._f = p; thumbObs2.observe(tile);
+    const mark = p.id === coverId ? h('span', { class: 'cbadge' }, '★ Couverture') :
+      h('button', { class: 'cset', 'aria-label': 'Définir comme photo de couverture', title: 'Définir comme couverture', onclick: async e => {
+        e.stopPropagation();
+        try { await patchReal(r, { appProperties: { cover: p.id } }); toast('Photo de couverture définie ✔'); render(); renderDetail(); } catch (err) { toast('Échec : ' + err.message, 4000); }
+      } }, icon(IC.star));
+    gal.append(h('div', { class: 'gwrap' }, tile, mark));
   });
   const addBtn = h('button', { class: 'btn', onclick: () => $('rfile').click() }, '+ Photos');
   const body = h('div', { class: 'rbody' }, chips,
@@ -769,18 +786,19 @@ async function shrink(file, max = 1800) {
   } catch {}
   return file;
 }
-async function addPhotos(r, picked) {
-  let first = null, n = 0;
+async function addPhotos(r, picked, coverIdx = -1) {
+  const ids = []; let n = 0;
   for (let i = 0; i < picked.length; i++) {
     toast(`Envoi photo ${i + 1}/${picked.length}…`, 0);
     try {
       const b = await shrink(picked[i]), isJpg = b !== picked[i];
       const id = await uploadFile(b, r.id, isJpg ? `photo-${Date.now()}-${i}.jpg` : picked[i].name);
-      first = first || id; n++;
+      ids[i] = id; n++;
     } catch (e) { toast('Échec : ' + e.message, 4000); await new Promise(res => setTimeout(res, 1200)); }
   }
   photosCache.delete(r.id);
-  if (first && !rinfo(r).cover) await patchReal(r, { appProperties: { cover: first } });
+  const first = ids.find(Boolean), chosen = (coverIdx >= 0 && ids[coverIdx]) || first;
+  if (chosen && (coverIdx >= 0 || !rinfo(r).cover)) await patchReal(r, { appProperties: { cover: chosen } });
   n ? toast(`${n} photo${n > 1 ? 's' : ''} ajoutée${n > 1 ? 's' : ''} ✔`) : $('toast').classList.add('hidden');
   return first;
 }
@@ -850,13 +868,29 @@ function openRealSheet(r) {
   const notes = h('textarea', { class: 'fld', placeholder: 'Astuces, modifications, avis de la famille…' }, r ? (r.description || '') : '');
   const pic = h('input', { type: 'file', accept: 'image/*', multiple: '', class: 'hidden' });
   const picInfo = h('div', { class: 'hint' }, 'Aucune photo sélectionnée');
-  pic.addEventListener('change', () => { pics = [...pic.files]; picInfo.textContent = pics.length ? `${pics.length} photo(s) sélectionnée(s)` : 'Aucune photo sélectionnée'; });
+  pic.addEventListener('change', () => {
+    pics = [...pic.files]; picInfo.textContent = pics.length ? `${pics.length} photo(s) sélectionnée(s)` : 'Aucune photo sélectionnée';
+    strip.replaceChildren(); sel = 0; coverBox.classList.toggle('hidden', !pics.length);
+    pics.forEach((f, k) => { const c = h('button', { type: 'button', class: 'cth', onclick: () => { sel = k; paintStrip(); } }, h('img', { src: URL.createObjectURL(f), alt: '' })); c._k = k; strip.append(c); });
+    paintStrip();
+  });
+  // Choix explicite de la photo de couverture
+  const existing = isNew ? [] : (photosCache.get(r.id) || []);
+  let sel = isNew ? 0 : (i.cover || (existing[0] && existing[0].id) || '');
+  const strip = h('div', { class: 'cstrip' });
+  const paintStrip = () => [...strip.children].forEach(c => c.classList.toggle('sel', c._k === sel));
+  const coverBox = h('div', { class: existing.length ? '' : 'hidden' }, h('label', {}, 'Photo de couverture (touchez pour choisir)'), strip);
+  existing.forEach(p => {
+    const c = h('button', { type: 'button', class: 'cth', onclick: () => { sel = p.id; paintStrip(); } }); c._k = p.id; c._f = p; strip.append(c); loadThumb(c);
+  });
+  paintStrip();
   const save = h('button', { class: 'btn', type: 'button' }, isNew ? 'Créer' : 'Enregistrer');
   const cancel = h('button', { class: 'btn secondary', type: 'button', onclick: closeSheet }, 'Annuler');
   const panel = h('div', { class: 'panel' }, h('h3', {}, isNew ? 'Nouvelle réalisation' : 'Modifier la réalisation'),
     h('label', {}, 'Titre'), title, h('label', {}, 'Date'), date, h('label', {}, 'Ma note'), rate,
     h('label', {}, 'Recette utilisée (facultatif)'), recipe, h('label', {}, 'Mes notes'), notes);
   if (isNew) panel.append(h('label', {}, 'Photos'), h('button', { class: 'btn secondary', type: 'button', onclick: () => pic.click() }, '📷 Choisir des photos'), pic, picInfo);
+  panel.append(coverBox);
   panel.append(h('div', { class: 'prow' }, cancel, save));
   if (!isNew) panel.append(h('div', { class: 'prow' }, h('button', { class: 'btn danger', type: 'button', onclick: () => delReal(r) }, 'Supprimer cette réalisation')));
   const sh = $('sheet'); sh.replaceChildren(panel); sh.classList.remove('hidden');
@@ -872,10 +906,10 @@ function openRealSheet(r) {
         const meta = await (await api(`${API}/files?fields=${RF}`, { method: 'POST', headers: JSONH,
           body: JSON.stringify({ name, mimeType: FOLDER_MIME, parents: [root], description: notes.value, appProperties: recipe.value ? { ...ap, recipe: recipe.value } : ap }) })).json();
         reals.push(meta); closeSheet();
-        if (pics.length) await addPhotos(meta, pics);
+        if (pics.length) await addPhotos(meta, pics, sel);
         render(); openReal(meta.id);
       } else {
-        await patchReal(r, { name, description: notes.value, appProperties: { ...ap, recipe: recipe.value || null } });
+        await patchReal(r, { name, description: notes.value, appProperties: { ...ap, recipe: recipe.value || null, ...(existing.length && sel ? { cover: sel } : {}) } });
         closeSheet(); render(); renderDetail(); toast('Enregistré ✔');
       }
     } catch (e) { save.disabled = false; save.textContent = isNew ? 'Créer' : 'Enregistrer'; toast('Échec : ' + e.message, 5000); }
