@@ -1559,20 +1559,20 @@ function renderRealExport() {
   if (rx.info.length) {
     const { arr, nodate } = groupPhotos(); rx.groups = arr;
     const have = new Set(reals.map(r => norm(r.name)));
-    const todo = arr.filter(g => !rx.skipGroup.has(g.date) && !have.has(norm(rxTitle(g.date))));
+    const todo = arr.filter(g => !rx.skipGroup.has(g.date));
     const nPh = todo.reduce((a, g) => a + g.items.length, 0);
     const tpl = h('input', { type: 'text', class: 'fld', value: rx.tpl, disabled: rx.running ? '' : null });
     tpl.addEventListener('change', () => { rx.tpl = tpl.value.trim() || 'Mets du jour du {date}'; renderRealExport(); });
     const rows = h('div', { class: 'glist' }, arr.map(g => {
       const exists = have.has(norm(rxTitle(g.date)));
-      const c = h('input', { type: 'checkbox' }); c.checked = !rx.skipGroup.has(g.date) && !exists; c.disabled = rx.running || exists;
+      const c = h('input', { type: 'checkbox' }); c.checked = !rx.skipGroup.has(g.date); c.disabled = rx.running;
       c.addEventListener('change', () => { c.checked ? rx.skipGroup.delete(g.date) : rx.skipGroup.add(g.date); renderRealExport(); });
       const srcs = [...new Set(g.items.map(i => i.src))].join(', ');
       return h('label', { class: 'grow' }, c, h('span', { class: 'gd' }, fmtDate(g.date)), h('span', { class: 'gc' }, (() => { const nv = g.items.filter(i => /^video\//.test(i.file.type) || /\.(mov|mp4|m4v)$/i.test(i.file.name)).length, np = g.items.length - nv; return [np ? `${np} photo${np > 1 ? 's' : ''}` : '', nv ? `${nv} vidéo${nv > 1 ? 's' : ''}` : ''].filter(Boolean).join(' + '); })()),
-        h('span', { class: 'gs' }, exists ? 'existe déjà' : srcs));
+        h('span', { class: 'gs' }, exists ? 'compléter' : srcs));
     }));
     panel.append(h('label', {}, 'Titre des réalisations ({date} = la date)'), tpl,
-      h('div', { class: 'sumbox' }, h('div', {}, h('b', {}, String(todo.length)), ` réalisation${todo.length > 1 ? 's' : ''} à créer (${nPh} fichier${nPh > 1 ? 's' : ''}, dont ${todo.reduce((a, g) => a + g.items.filter(i => /^video\//.test(i.file.type) || /\.(mov|mp4|m4v)$/i.test(i.file.name)).length, 0)} vidéo(s))`),
+      h('div', { class: 'sumbox' }, h('div', {}, h('b', {}, String(todo.length)), ` réalisation${todo.length > 1 ? 's' : ''} à créer ou compléter (${nPh} fichier${nPh > 1 ? 's' : ''}, dont ${todo.reduce((a, g) => a + g.items.filter(i => /^video\//.test(i.file.type) || /\.(mov|mp4|m4v)$/i.test(i.file.name)).length, 0)} vidéo(s))`),
         h('div', { class: 'muted' }, `${rx.info.length} fichiers lus · ${arr.length} date${arr.length > 1 ? 's' : ''} différente${arr.length > 1 ? 's' : ''}` + (nodate.length ? ` · ${nodate.length} sans date` : ''))), rows);
     if (nodate.length) {
       const di = h('input', { type: 'date', class: 'fld', value: rx.nodate }); di.addEventListener('change', () => { rx.nodate = di.value; renderRealExport(); });
@@ -1600,27 +1600,37 @@ async function runRealExport(todo) {
   for (const g of todo) {
     if (rx.cancel) break;
     const title = rxTitle(g.date);
-    let meta;
+    let meta, exist = reals.find(r => norm(r.name) === norm(title)), have0 = new Set(), base = 0, items = g.items;
     try {
-      meta = await (await api(`${API}/files?fields=${RF}`, { method: 'POST', headers: JSONH, body: JSON.stringify({ name: title, mimeType: FOLDER_MIME, parents: [realRoot], description: '', appProperties: { d: g.date, r: '0' } }) })).json();
-      reals.push(meta); created++;
+      if (exist) {
+        meta = exist; const cur = await getPhotos(meta.id, true); base = cur.length;
+        const stem = nm => nm.replace(/\.[^.]+$/, '').toLowerCase();
+        cur.forEach(f => have0.add(stem(f.name)));
+        items = g.items.filter(it => !have0.has(stem(it.file.name)));
+        done += g.items.length - items.length;
+        rep.push(`${title}  [${g.date}]  existait déjà : ${g.items.length - items.length} déjà présent(s), ${items.length} à ajouter`);
+        if (!items.length) continue;
+      } else {
+        meta = await (await api(`${API}/files?fields=${RF}`, { method: 'POST', headers: JSONH, body: JSON.stringify({ name: title, mimeType: FOLDER_MIME, parents: [realRoot], description: '', appProperties: { d: g.date, r: '0' } }) })).json();
+        reals.push(meta); created++;
+      }
     } catch (e) { fails.push(`${title} : ${e.message}`); done += g.items.length; continue; }
     let first = null, n = 0;
-    for (let i = 0; i < g.items.length && !rx.cancel; i++) {
-      const it = g.items[i];
-      rx.progTxt.textContent = `${title} — photo ${i + 1}/${g.items.length} (total ${done + 1}/${total})`;
+    for (let i = 0; i < items.length && !rx.cancel; i++) {
+      const it = items[i];
+      rx.progTxt.textContent = `${title} — fichier ${i + 1}/${items.length} (total ${done + 1}/${total})`;
       bar.style.width = (done / total * 100).toFixed(1) + '%';
       try {
         const vid = /^video\//.test(it.file.type) || /\.(mov|mp4|m4v)$/i.test(it.file.name);
         const b = vid ? it.file : await shrink(it.file), shrunk = b !== it.file;
         const nm = shrunk ? it.file.name.replace(/\.[^.]+$/, '') + '.jpg' : it.file.name;
-        const id = await uploadFile(b, meta.id, nm, { o: String(i) }, vid ? p => { rx.progTxt.textContent = `${title} — vidéo ${i + 1}/${g.items.length} ${p} %`; } : null); first = first || id; n++;
-        if (vid) { rx.progTxt.textContent = `${title} — aperçu animé ${i + 1}/${g.items.length}…`; try { await attachPreview(meta, id, it.file); } catch {} }
+        const id = await uploadFile(b, meta.id, nm, { o: String(base + i) }, vid ? p => { rx.progTxt.textContent = `${title} — vidéo ${i + 1}/${items.length} ${p} %`; } : null); first = first || id; n++;
+        if (vid) { rx.progTxt.textContent = `${title} — aperçu animé ${i + 1}/${items.length}…`; try { await attachPreview(meta, id, it.file); } catch {} }
       } catch (e) { fails.push(`${it.file.name} (${title}) : ${e.message}`); }
       done++;
     }
-    if (first) { try { await patchReal(meta, { appProperties: { cover: first } }); } catch {} }
-    rep.push(`${title}  [${g.date}]  ${n}/${g.items.length} fichiers`);
+    if (first && !exist) { try { await patchReal(meta, { appProperties: { cover: first } }); } catch {} }
+    rep.push(`${title}  [${g.date}]  ${n}/${items.length} fichiers ${exist ? 'ajoutés' : 'envoyés'}`);
   }
   photosCache.clear();
   rx.running = false; rx.done = true;
