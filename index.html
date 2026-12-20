@@ -84,6 +84,80 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px c
 #install .x{width:32px;height:32px;display:grid;place-items:center;color:var(--muted);font-size:20px}
 #install .ico{display:inline-block;vertical-align:-5px;width:20px;height:20px;margin:0 2px}
 .fab.up{bottom:calc(96px + env(safe-area-inset-bottom))}
+
+.srow{display:flex;gap:8px;margin-top:8px;align-items:center}
+.srow .search{flex:1;margin-top:0;min-width:0}
+.srow select{max-width:44%}
+.tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tab{white-space:nowrap}
+.glass{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(20,15,10,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.glass svg{width:22px;height:22px}
+.glass.star-on svg{fill:var(--star);stroke:var(--star)}
+.rgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media (min-width:700px){.rgrid{grid-template-columns:repeat(3,1fr)}}
+.rcard{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:4/5;background:var(--line);box-shadow:0 4px 14px rgba(0,0,0,.14);cursor:pointer}
+.rcard:active{transform:scale(.98)}
+.rcover{position:absolute;inset:0;display:grid;place-items:center;font-size:44px;background:linear-gradient(135deg,#f4a261,#e76f51)}
+.rcover img{width:100%;height:100%;object-fit:cover;animation:fade .4s}
+.rcard::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.75) 0%,rgba(0,0,0,0) 55%);pointer-events:none}
+.rover{position:absolute;left:12px;right:12px;bottom:11px;color:#fff;z-index:2;pointer-events:none}
+.rtitle{font:700 17px/1.2 ui-serif,"New York",Georgia,serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+.rsub{font-size:12px;opacity:.9;margin-top:3px}
+.rsub b{color:#ffd166;font-weight:400;letter-spacing:1px}
+.rcount{position:absolute;top:10px;right:10px;z-index:2;background:rgba(20,15,10,.5);color:#fff;font-size:12px;border-radius:999px;padding:3px 9px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);pointer-events:none}
+.rcount:empty{display:none}
+.rempty{text-align:center;padding:48px 24px;color:var(--muted)}
+.rempty .big{font-size:56px}
+.rempty h3{color:var(--text);margin:8px 0 4px;font:700 20px ui-serif,Georgia,serif}
+.rempty .btn{margin-top:14px}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+#rdetail{position:fixed;inset:0;z-index:15;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;animation:slide .28s ease-out}
+@keyframes slide{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+.rhero{position:relative;height:58vh;min-height:340px;max-height:560px;background:linear-gradient(135deg,#f4a261,#e76f51);overflow:hidden}
+.rhero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:fade .6s}
+.rhero .em{position:absolute;inset:0;display:grid;place-items:center;font-size:80px}
+.rgrad{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.78) 0%,rgba(0,0,0,.05) 55%,rgba(0,0,0,.25) 100%)}
+.rtop{position:absolute;top:0;left:0;right:0;display:flex;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 0;z-index:3}
+.rtop .sp{flex:1}
+.rinfo{position:absolute;left:0;right:0;bottom:36px;padding:0 20px;color:#fff;z-index:2}
+.rinfo h1{margin:0;font:800 32px/1.1 ui-serif,"New York",Georgia,serif;text-shadow:0 2px 12px rgba(0,0,0,.45);word-break:break-word}
+.rmeta{margin-top:8px;font-size:14px;opacity:.95;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.rstars{color:#ffd166;letter-spacing:2px;font-size:17px}
+.rbody{position:relative;margin-top:-24px;background:var(--bg);border-radius:26px 26px 0 0;padding:20px 16px calc(48px + env(safe-area-inset-bottom));z-index:2}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:14px;font-weight:600}
+.chip.accent{background:var(--accent);border-color:var(--accent);color:#fff}
+.sec{display:flex;align-items:center;justify-content:space-between;margin:6px 0 10px}
+.sec h2{margin:0;font:700 22px ui-serif,"New York",Georgia,serif}
+.sec .btn{padding:8px 16px;font-size:14px}
+.notes{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:16px;padding:16px 18px;font:17px/1.65 ui-serif,"New York",Georgia,serif;white-space:pre-wrap;word-break:break-word;margin-bottom:26px}
+.notes.empty{color:var(--muted);font-style:italic;cursor:pointer}
+.gallery{columns:2;column-gap:8px}
+@media (min-width:700px){.gallery{columns:3}}
+.gtile{break-inside:avoid;margin-bottom:8px;border-radius:14px;overflow:hidden;background:var(--line);min-height:120px;cursor:pointer}
+.gtile img{width:100%;display:block;animation:fade .4s}
+.gtile:active{opacity:.85}
+#lightbox{position:fixed;inset:0;z-index:30;background:#000;display:flex;flex-direction:column}
+#lbbar{position:absolute;top:0;left:0;right:0;z-index:3;display:flex;gap:8px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 8px;background:linear-gradient(rgba(0,0,0,.6),transparent)}
+#lbcount{flex:1;color:#fff;text-align:center;font-size:14px;opacity:.9}
+#lbtrack{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+#lbtrack::-webkit-scrollbar{display:none}
+.lbslide{flex:0 0 100%;scroll-snap-align:center;display:grid;place-items:center;overflow:hidden}
+.lbslide img{max-width:100%;max-height:100%;object-fit:contain;animation:fade .3s}
+.lbslide .spin{border-color:#444;border-top-color:#fff}
+#sheet{position:fixed;inset:0;z-index:35;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
+.panel{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow-y:auto;border-radius:24px 24px 0 0;padding:18px 18px calc(22px + env(safe-area-inset-bottom));animation:slide .25s ease-out}
+.panel h3{margin:0 0 14px;font:700 22px ui-serif,Georgia,serif}
+.panel label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:12px 0 5px}
+.fld{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:16px;font-family:inherit}
+textarea.fld{min-height:130px;resize:vertical;line-height:1.5}
+.rate{display:flex;gap:4px}
+.rate button{font-size:34px;line-height:1;color:var(--line)}
+.rate button.on{color:var(--star)}
+.prow{display:flex;gap:10px;margin-top:18px}
+.prow .btn{flex:1;padding:13px}
+.btn.danger{background:#e03131}
+.hint{font-size:13px;color:var(--muted);margin-top:6px}
 </style>
 </head>
 <body>
@@ -108,18 +182,20 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px c
       <button class="iconbtn" id="refresh" aria-label="Actualiser"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
       <button class="iconbtn" id="signout" aria-label="Se déconnecter"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button>
     </div>
-    <div class="search">
-      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-      <input type="text" id="q" placeholder="Rechercher (ex : poulet curry)" enterkeyhint="search" autocapitalize="off" autocorrect="off">
+    <div class="srow">
+      <div class="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input type="text" id="q" placeholder="Rechercher (ex : poulet curry)" enterkeyhint="search" autocapitalize="off" autocorrect="off">
+      </div>
+      <select id="sort" aria-label="Tri">
+        <option value="name">A → Z</option>
+        <option value="recent">Consultés récemment</option>
+      </select>
     </div>
     <div class="tabs">
       <button class="tab active" data-v="all" id="tabAll">Tous</button>
       <button class="tab" data-v="fav" id="tabFav">⭐ Favoris</button>
-      <span class="sp"></span>
-      <select id="sort" aria-label="Tri">
-        <option value="name">A → Z</option>
-        <option value="recent">Récents</option>
-      </select>
+      <button class="tab" data-v="real" id="tabReal">📸 Réalisations</button>
     </div>
   </header>
   <main id="main"><div id="list"></div></main>
@@ -140,6 +216,20 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px c
   </div>
   <div id="vbody"><div id="vmsg"></div><div id="pages"></div></div>
 </div>
+
+<div id="rdetail" class="hidden"></div>
+<div id="lightbox" class="hidden">
+  <div id="lbbar">
+    <button class="glass" id="lbclose" aria-label="Fermer"></button>
+    <span id="lbcount"></span>
+    <button class="glass" id="lbcover" aria-label="Définir comme couverture"></button>
+    <button class="glass" id="lbshare" aria-label="Partager"></button>
+    <button class="glass" id="lbdel" aria-label="Supprimer"></button>
+  </div>
+  <div id="lbtrack"></div>
+</div>
+<div id="sheet" class="hidden"></div>
+<input type="file" id="rfile" accept="image/*" multiple class="hidden">
 
 <div id="install" class="hidden">
   <div class="t" id="installTxt"></div>
@@ -261,7 +351,7 @@ async function ensureFolder() {
   store.set('folderId', folderId);
   return folderId;
 }
-const FIELDS = 'id,name,mimeType,size,starred,modifiedTime,thumbnailLink';
+const FIELDS = 'id,name,mimeType,size,starred,modifiedTime,thumbnailLink,appProperties';
 async function listQuery(extra = '') {
   const q = `'${folderId}' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'${extra}`;
   let out = [], pageToken = '';
@@ -277,7 +367,7 @@ async function listQuery(extra = '') {
 let files = [], view = 'all', query = '', sortBy = 'name', contentHits = new Set(), searchSeq = 0;
 
 async function loadFiles() {
-  try { files = await listQuery(); } catch (e) { toast('Erreur : ' + e.message, 5000); }
+  try { files = await listQuery(); files.forEach(f => { f.lv = +((f.appProperties || {}).lv || 0); }); } catch (e) { toast('Erreur : ' + e.message, 5000); }
   render();
 }
 function matches(f) {
@@ -288,8 +378,10 @@ function matches(f) {
 }
 function render() {
   const list = $('list'); list.replaceChildren();
+  $('sort').classList.toggle('hidden', view === 'real');
+  if (view === 'real') return renderReals(list);
   let items = files.filter(f => (view === 'all' || f.starred) && matches(f));
-  items.sort(sortBy === 'recent' ? (a, b) => b.modifiedTime.localeCompare(a.modifiedTime) : (a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base', numeric: true }));
+  items.sort(sortBy === 'recent' ? (a, b) => (b.lv - a.lv) || b.modifiedTime.localeCompare(a.modifiedTime) : (a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base', numeric: true }));
   $('tabAll').textContent = `Tous (${files.length})`;
   $('tabFav').textContent = `⭐ Favoris (${files.filter(f => f.starred).length})`;
   if (!items.length) {
@@ -321,10 +413,11 @@ function thumbFree() { thumbActive--; const n = thumbWait.shift(); if (n) n(); }
 async function makeThumb(f) {
   if (f.thumbnailLink) {
     try {
-      const r = await api(f.thumbnailLink.replace(/=s\d+$/, '=s400'));
+      const r = await api(f.thumbnailLink.replace(/=s\d+$/, '=s600'));
       const b = await r.blob(); if (b.type.startsWith('image/') && b.size > 200) return b;
     } catch {}
   }
+  if (isImg(f)) { try { return await (await api(`${API}/files/${f.id}?alt=media`)).blob(); } catch { return null; } }
   if (isPdf(f) && window.pdfjsLib) {
     const doc = await pdfjsLib.getDocument({ data: await (await (await api(`${API}/files/${f.id}?alt=media`)).blob()).arrayBuffer() }).promise;
     const page = await doc.getPage(1), base = page.getViewport({ scale: 1 });
@@ -349,9 +442,10 @@ async function loadThumb(el) {
     img.addEventListener('load', () => el.replaceChildren(img));
   }
 }
-const thumbObs = new IntersectionObserver(es => es.forEach(en => {
-  if (en.isIntersecting) { thumbObs.unobserve(en.target); loadThumb(en.target); }
-}), { root: $('main'), rootMargin: '300px' });
+const mkObs = root => new IntersectionObserver((es, o) => es.forEach(en => {
+  if (en.isIntersecting) { o.unobserve(en.target); en.target._rid ? loadRealCover(en.target) : loadThumb(en.target); }
+}), { root, rootMargin: '300px' });
+const thumbObs = mkObs($('main')), thumbObs2 = mkObs($('rdetail'));
 
 function card(f) {
   const thumb = h('div', { class: 'thumb' }, ext(f));
@@ -396,12 +490,14 @@ $('q').addEventListener('input', e => {
 });
 for (const t of document.querySelectorAll('.tab')) t.addEventListener('click', () => {
   view = t.dataset.v; document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t)); render();
+  $('q').placeholder = view === 'real' ? 'Rechercher une réalisation' : 'Rechercher (ex : poulet curry)';
+  if (view === 'real' && !realsLoaded) loadReals();
 });
 $('sort').addEventListener('change', e => { sortBy = e.target.value; store.set('sort', sortBy); render(); });
-$('refresh').addEventListener('click', async () => { toast('Actualisation…', 1000); await loadFiles(); });
+$('refresh').addEventListener('click', async () => { toast('Actualisation…', 1000); await loadFiles(); if (view === 'real') { photosCache.clear(); await loadReals(); } });
 
 /* ===================== Upload ===================== */
-$('fab').addEventListener('click', () => $('file').click());
+$('fab').addEventListener('click', () => view === 'real' ? openRealSheet(null) : $('file').click());
 $('file').addEventListener('change', async e => {
   const picked = [...e.target.files]; e.target.value = '';
   let ok = 0;
@@ -414,16 +510,18 @@ $('file').addEventListener('change', async e => {
   else $('toast').classList.add('hidden');
   await loadFiles();
 });
-async function uploadFile(file) {
+async function uploadFile(file, parent = folderId, name = file.name) {
+  const type = file.type || 'application/octet-stream';
   const init = await api(`${UPLOAD}/files?uploadType=resumable&fields=id`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': file.type || 'application/octet-stream' },
-    body: JSON.stringify({ name: file.name, parents: [folderId] })
+    headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': type },
+    body: JSON.stringify({ name, parents: [parent] })
   });
   const loc = init.headers.get('Location');
   if (!loc) throw new Error('Pas d\'URL d\'envoi');
-  const r = await fetch(loc, { method: 'PUT', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file });
+  const r = await fetch(loc, { method: 'PUT', headers: { 'Content-Type': type }, body: file });
   if (!r.ok) throw new Error('Erreur ' + r.status);
+  return (await r.json()).id;
 }
 
 /* ===================== Lecteur ===================== */
@@ -443,7 +541,9 @@ async function openFile(f) {
   cur = f; curBlob = null; pdfDoc = null; zoom = 1;
   $('vtitle').textContent = f.name; syncViewerStar();
   $('pages').replaceChildren(); $('vmsg').textContent = 'Chargement…'; $('vbody').scrollTop = 0;
-  $('viewer').classList.remove('hidden'); history.pushState({ v: 1 }, '');
+  $('viewer').classList.remove('hidden'); pushOverlay(viewerClose);
+  f.lv = Date.now();
+  api(`${API}/files/${f.id}?fields=id`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ appProperties: { lv: String(f.lv) } }) }).catch(() => {});
   try {
     const blob = await getBlob(f); if (cur !== f) return; curBlob = blob;
     if (isPdf(f)) {
@@ -488,13 +588,14 @@ async function setZoom(z) {
 }
 $('zin').addEventListener('click', () => setZoom(zoom + .5));
 $('zout').addEventListener('click', () => setZoom(zoom - .5));
-function closeViewer(fromPop) {
+const overlays = [];
+function pushOverlay(fn) { overlays.push(fn); history.pushState({ o: overlays.length }, ''); }
+window.addEventListener('popstate', () => { const fn = overlays.pop(); if (fn) fn(); });
+function viewerClose() {
   if (!cur) return;
   $('viewer').classList.add('hidden'); cur = null; pdfDoc = null; io && io.disconnect(); $('pages').replaceChildren();
-  if (!fromPop && history.state && history.state.v) history.back();
 }
-$('vback').addEventListener('click', () => closeViewer(false));
-window.addEventListener('popstate', () => closeViewer(true));
+$('vback').addEventListener('click', () => history.back());
 $('vstar').addEventListener('click', () => cur && toggleStar(cur));
 $('vdl').addEventListener('click', async () => {
   if (!cur) return;
@@ -511,9 +612,284 @@ $('vdel').addEventListener('click', async () => {
   const f = cur;
   try {
     await api(`${API}/files/${f.id}?fields=id`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) });
-    files = files.filter(x => x.id !== f.id); blobCache.delete(f.id); closeViewer(false); render(); toast('Mis à la corbeille');
+    files = files.filter(x => x.id !== f.id); blobCache.delete(f.id); history.back(); render(); toast('Mis à la corbeille');
   } catch (e) { toast('Échec : ' + e.message, 5000); }
 });
+
+/* ===================== Mes réalisations ===================== */
+// Structure Drive :  pdf Cuisine / Mes réalisations / <une réalisation = un dossier> / photos
+//  - nom du dossier = titre ; description du dossier = notes
+//  - appProperties : d = date (AAAA-MM-JJ), r = note 0-5, recipe = id du PDF lié, cover = id de la photo de couverture
+const REAL_NAME = 'Mes réalisations';
+const FOLDER_MIME = 'application/vnd.google-apps.folder';
+const RF = 'id,name,description,appProperties,createdTime,modifiedTime';
+const PF = 'id,name,mimeType,thumbnailLink,createdTime,modifiedTime,size';
+const JSONH = { 'Content-Type': 'application/json' };
+let realRoot = null, reals = [], realsLoaded = false, curR = null;
+const photosCache = new Map();
+
+function icon(d) { const sp = document.createElement('span'); sp.innerHTML = '<svg viewBox="0 0 24 24">' + d + '</svg>'; return sp.firstChild; }
+const IC = {
+  back: '<path d="M15 18l-6-6 6-6"/>', edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  close: '<path d="M18 6L6 18M6 6l12 12"/>', star: '<path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
+  share: '<path d="M12 3v12M7 8l5-5 5 5M5 12v7a2 2 0 0 0 2 2h14"/>', trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>'
+};
+const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
+const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const fmtDate = d => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+function rinfo(r) { const p = r.appProperties || {}; return { date: p.d || (r.createdTime || '').slice(0, 10) || todayStr(), rating: +p.r || 0, recipe: p.recipe || '', cover: p.cover || '' }; }
+
+async function ensureRealRoot() {
+  if (realRoot) return realRoot;
+  await ensureFolder();
+  const q = `'${folderId}' in parents and name='${esc(REAL_NAME)}' and mimeType='${FOLDER_MIME}' and trashed=false`;
+  const r = await (await api(`${API}/files?q=${encodeURIComponent(q)}&fields=files(id)&pageSize=1`)).json();
+  if (r.files.length) realRoot = r.files[0].id;
+  else realRoot = (await (await api(`${API}/files?fields=id`, { method: 'POST', headers: JSONH, body: JSON.stringify({ name: REAL_NAME, mimeType: FOLDER_MIME, parents: [folderId] }) })).json()).id;
+  return realRoot;
+}
+async function loadReals() {
+  try {
+    const root = await ensureRealRoot();
+    const q = `'${root}' in parents and mimeType='${FOLDER_MIME}' and trashed=false`;
+    let out = [], pt = '';
+    do {
+      const r = await (await api(`${API}/files?q=${encodeURIComponent(q)}&fields=nextPageToken,files(${RF})&pageSize=200${pt ? '&pageToken=' + pt : ''}`)).json();
+      out = out.concat(r.files); pt = r.nextPageToken;
+    } while (pt);
+    reals = out; realsLoaded = true;
+  } catch (e) { toast('Erreur : ' + e.message, 5000); }
+  render();
+}
+async function getPhotos(rid, force) {
+  if (!force && photosCache.has(rid)) return photosCache.get(rid);
+  const q = `'${rid}' in parents and trashed=false and mimeType contains 'image/'`;
+  let out = [], pt = '';
+  do {
+    const r = await (await api(`${API}/files?q=${encodeURIComponent(q)}&fields=nextPageToken,files(${PF})&pageSize=200&orderBy=createdTime${pt ? '&pageToken=' + pt : ''}`)).json();
+    out = out.concat(r.files); pt = r.nextPageToken;
+  } while (pt);
+  photosCache.set(rid, out); return out;
+}
+
+/* ---------- Liste ---------- */
+function renderReals(list) {
+  if (!realsLoaded) { list.append(h('div', { class: 'empty' }, 'Chargement…')); return; }
+  const t = norm(query).split(/\s+/).filter(Boolean);
+  const items = reals.filter(r => { const n = norm(r.name + ' ' + (r.description || '')); return t.every(x => n.includes(x)); })
+    .sort((a, b) => rinfo(b).date.localeCompare(rinfo(a).date));
+  if (!items.length) {
+    list.append(reals.length ? h('div', { class: 'empty' }, 'Aucun résultat.') :
+      h('div', { class: 'rempty' }, h('div', { class: 'big' }, '👩‍🍳'), h('h3', {}, 'Vos plus beaux plats ici'),
+        h('p', {}, 'Gardez les photos et vos notes de chaque recette réussie.'),
+        h('button', { class: 'btn', onclick: () => openRealSheet(null) }, 'Créer ma première réalisation')));
+    return;
+  }
+  const grid = h('div', { class: 'rgrid' });
+  for (const r of items) grid.append(realCard(r));
+  list.append(grid);
+}
+function realCard(r) {
+  const i = rinfo(r);
+  const cov = h('div', { class: 'rcover' }, '🍽️'); cov._rid = r.id; cov._r = r;
+  const cnt = h('span', { class: 'rcount' }); cov._cnt = cnt;
+  thumbObs.observe(cov);
+  return h('div', { class: 'rcard', role: 'button', onclick: () => openReal(r.id) }, cov, cnt,
+    h('div', { class: 'rover' }, h('div', { class: 'rtitle' }, r.name),
+      h('div', { class: 'rsub' }, fmtDate(i.date), i.rating ? ' · ' : '', i.rating ? h('b', {}, stars(i.rating)) : null)));
+}
+async function loadRealCover(el) {
+  const ph = await getPhotos(el._rid).catch(() => []);
+  const i = rinfo(el._r), c = ph.find(p => p.id === i.cover) || ph[0];
+  if (el._cnt) el._cnt.textContent = ph.length ? '📷 ' + ph.length : '';
+  if (c) { el._f = c; loadThumb(el); }
+}
+
+/* ---------- Détail ---------- */
+function openReal(rid) {
+  const r = reals.find(x => x.id === rid); if (!r) return;
+  curR = r; const root = $('rdetail'); root.replaceChildren(); root.scrollTop = 0;
+  root.classList.remove('hidden');
+  pushOverlay(() => { root.classList.add('hidden'); root.replaceChildren(); curR = null; });
+  renderDetail();
+}
+async function renderDetail(force) {
+  const r = curR; if (!r) return;
+  const root = $('rdetail'), keep = root.scrollTop;
+  let photos = [];
+  try { photos = await getPhotos(r.id, force); } catch (e) { toast('Erreur : ' + e.message, 4000); }
+  if (curR !== r) return;
+  const i = rinfo(r), cover = photos.find(p => p.id === i.cover) || photos[0];
+
+  const hero = h('div', { class: 'rhero' });
+  if (cover) {
+    const img = h('img', { alt: '', decoding: 'async' }); hero.append(img);
+    getBlob(cover).then(b => { if (curR === r) img.src = URL.createObjectURL(b); }).catch(() => {});
+  } else hero.append(h('div', { class: 'em' }, '🍽️'));
+  const back = h('button', { class: 'glass', 'aria-label': 'Retour', onclick: () => history.back() }, icon(IC.back));
+  const edit = h('button', { class: 'glass', 'aria-label': 'Modifier', onclick: () => openRealSheet(r) }, icon(IC.edit));
+  hero.append(h('div', { class: 'rgrad' }), h('div', { class: 'rtop' }, back, h('span', { class: 'sp' }), edit),
+    h('div', { class: 'rinfo' }, h('h1', {}, r.name),
+      h('div', { class: 'rmeta' }, h('span', {}, fmtDate(i.date)), i.rating ? h('span', { class: 'rstars' }, stars(i.rating)) : null)));
+
+  const chips = h('div', { class: 'chips' }, h('span', { class: 'chip' }, `📷 ${photos.length} photo${photos.length > 1 ? 's' : ''}`));
+  const rec = i.recipe && files.find(f => f.id === i.recipe);
+  if (rec) chips.append(h('button', { class: 'chip accent', onclick: () => openFile(rec) }, '📖 Voir la recette'));
+
+  const hasNotes = (r.description || '').trim();
+  const notes = h('div', { class: 'notes' + (hasNotes ? '' : ' empty'), onclick: () => !hasNotes && openRealSheet(r) }, hasNotes ? r.description : 'Ajoutez vos notes : astuces, changements, avis de la famille…');
+
+  const gal = h('div', { class: 'gallery' });
+  photos.forEach((p, idx) => {
+    const tile = h('div', { class: 'gtile', onclick: () => openLightbox(photos, idx) }); tile._f = p; thumbObs2.observe(tile); gal.append(tile);
+  });
+  const addBtn = h('button', { class: 'btn', onclick: () => $('rfile').click() }, '+ Photos');
+  const body = h('div', { class: 'rbody' }, chips,
+    h('div', { class: 'sec' }, h('h2', {}, 'Mes notes')), notes,
+    h('div', { class: 'sec' }, h('h2', {}, 'Galerie'), addBtn),
+    photos.length ? gal : h('div', { class: 'hint' }, 'Aucune photo pour l\'instant. Touchez « + Photos » pour en ajouter.'));
+  root.replaceChildren(hero, body); root.scrollTop = keep;
+}
+$('rfile').addEventListener('change', async e => {
+  const picked = [...e.target.files]; e.target.value = '';
+  if (!picked.length || !curR) return;
+  const r = curR; await addPhotos(r, picked);
+  if (curR === r) renderDetail(true);
+});
+// Réduit la photo (1800 px max, JPEG) avant l'envoi : plus rapide et moins de place sur Drive.
+async function shrink(file, max = 1800) {
+  try {
+    let bmp; try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { bmp = await createImageBitmap(file); }
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close && bmp.close();
+    const b = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
+    if (b) return b;
+  } catch {}
+  return file;
+}
+async function addPhotos(r, picked) {
+  let first = null, n = 0;
+  for (let i = 0; i < picked.length; i++) {
+    toast(`Envoi photo ${i + 1}/${picked.length}…`, 0);
+    try {
+      const b = await shrink(picked[i]), isJpg = b !== picked[i];
+      const id = await uploadFile(b, r.id, isJpg ? `photo-${Date.now()}-${i}.jpg` : picked[i].name);
+      first = first || id; n++;
+    } catch (e) { toast('Échec : ' + e.message, 4000); await new Promise(res => setTimeout(res, 1200)); }
+  }
+  photosCache.delete(r.id);
+  if (first && !rinfo(r).cover) await patchReal(r, { appProperties: { cover: first } });
+  n ? toast(`${n} photo${n > 1 ? 's' : ''} ajoutée${n > 1 ? 's' : ''} ✔`) : $('toast').classList.add('hidden');
+  return first;
+}
+async function patchReal(r, body) {
+  const upd = await (await api(`${API}/files/${r.id}?fields=${RF}`, { method: 'PATCH', headers: JSONH, body: JSON.stringify(body) })).json();
+  Object.assign(r, upd); return r;
+}
+
+/* ---------- Plein écran ---------- */
+let lbPhotos = [], lbIdx = 0, lbObs = null;
+function openLightbox(photos, idx) {
+  lbPhotos = photos; lbIdx = idx;
+  const lb = $('lightbox'), track = $('lbtrack'); track.replaceChildren();
+  lbObs && lbObs.disconnect();
+  lbObs = new IntersectionObserver((es, o) => es.forEach(en => {
+    if (!en.isIntersecting) return; o.unobserve(en.target);
+    const sl = en.target;
+    getBlob(sl._p).then(b => sl.replaceChildren(h('img', { src: URL.createObjectURL(b), alt: '' }))).catch(() => sl.replaceChildren(h('div', { class: 'hint' }, 'Photo indisponible')));
+  }), { root: track, rootMargin: '0px 100% 0px 100%' });
+  photos.forEach(p => { const sl = h('div', { class: 'lbslide' }, h('div', { class: 'spin' })); sl._p = p; track.append(sl); lbObs.observe(sl); });
+  lb.classList.remove('hidden');
+  track.style.scrollBehavior = 'auto'; track.scrollLeft = idx * track.clientWidth; updateLbCount();
+  pushOverlay(() => { lb.classList.add('hidden'); track.replaceChildren(); lbObs && lbObs.disconnect(); });
+}
+function updateLbCount() {
+  const t = $('lbtrack'); lbIdx = Math.max(0, Math.min(lbPhotos.length - 1, Math.round(t.scrollLeft / (t.clientWidth || 1))));
+  $('lbcount').textContent = `${lbIdx + 1} / ${lbPhotos.length}`;
+  const isCover = curR && (rinfo(curR).cover || (lbPhotos[0] && lbPhotos[0].id)) === lbPhotos[lbIdx].id;
+  $('lbcover').classList.toggle('star-on', !!isCover);
+}
+$('lbtrack').addEventListener('scroll', updateLbCount, { passive: true });
+$('lbclose').append(icon(IC.close)); $('lbcover').append(icon(IC.star)); $('lbshare').append(icon(IC.share)); $('lbdel').append(icon(IC.trash));
+$('lbclose').addEventListener('click', () => history.back());
+$('lbcover').addEventListener('click', async () => {
+  const p = lbPhotos[lbIdx], r = curR; if (!p || !r) return;
+  try { await patchReal(r, { appProperties: { cover: p.id } }); updateLbCount(); toast('Photo de couverture définie ✔'); renderDetail(); } catch (e) { toast('Échec : ' + e.message, 4000); }
+});
+$('lbshare').addEventListener('click', async () => {
+  const p = lbPhotos[lbIdx]; if (!p) return;
+  const b = await getBlob(p), file = new File([b], p.name, { type: b.type || p.mimeType });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = h('a', { href: URL.createObjectURL(b), download: p.name }); document.body.append(a); a.click(); a.remove();
+});
+$('lbdel').addEventListener('click', async () => {
+  const p = lbPhotos[lbIdx], r = curR; if (!p || !r || !confirm('Supprimer cette photo ?')) return;
+  try {
+    await api(`${API}/files/${p.id}?fields=id`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ trashed: true }) });
+    blobCache.delete(p.id); photosCache.delete(r.id);
+    if (rinfo(r).cover === p.id) await patchReal(r, { appProperties: { cover: null } });
+    history.back(); renderDetail(true); toast('Photo supprimée');
+  } catch (e) { toast('Échec : ' + e.message, 4000); }
+});
+
+/* ---------- Formulaire (création / modification) ---------- */
+function closeSheet() { $('sheet').classList.add('hidden'); $('sheet').replaceChildren(); }
+function openRealSheet(r) {
+  const isNew = !r, i = r ? rinfo(r) : { date: todayStr(), rating: 0, recipe: '' };
+  let rating = i.rating, pics = [];
+  const title = h('input', { type: 'text', class: 'fld', placeholder: 'Ex : Tajine d\'agneau aux pruneaux', value: r ? r.name : '' });
+  const date = h('input', { type: 'date', class: 'fld', value: i.date });
+  const rate = h('div', { class: 'rate' });
+  const paint = () => [...rate.children].forEach((b, k) => b.classList.toggle('on', k < rating));
+  for (let k = 1; k <= 5; k++) rate.append(h('button', { type: 'button', 'aria-label': k + ' étoiles', onclick: () => { rating = rating === k ? 0 : k; paint(); } }, '★'));
+  paint();
+  const recipe = h('select', { class: 'fld' }, h('option', { value: '' }, '— Aucune —'),
+    files.filter(isPdf).sort((a, b) => a.name.localeCompare(b.name, 'fr')).map(f => { const o = h('option', { value: f.id }, f.name.replace(/\.pdf$/i, '')); if (f.id === i.recipe) o.selected = true; return o; }));
+  const notes = h('textarea', { class: 'fld', placeholder: 'Astuces, modifications, avis de la famille…' }, r ? (r.description || '') : '');
+  const pic = h('input', { type: 'file', accept: 'image/*', multiple: '', class: 'hidden' });
+  const picInfo = h('div', { class: 'hint' }, 'Aucune photo sélectionnée');
+  pic.addEventListener('change', () => { pics = [...pic.files]; picInfo.textContent = pics.length ? `${pics.length} photo(s) sélectionnée(s)` : 'Aucune photo sélectionnée'; });
+  const save = h('button', { class: 'btn', type: 'button' }, isNew ? 'Créer' : 'Enregistrer');
+  const cancel = h('button', { class: 'btn secondary', type: 'button', onclick: closeSheet }, 'Annuler');
+  const panel = h('div', { class: 'panel' }, h('h3', {}, isNew ? 'Nouvelle réalisation' : 'Modifier la réalisation'),
+    h('label', {}, 'Titre'), title, h('label', {}, 'Date'), date, h('label', {}, 'Ma note'), rate,
+    h('label', {}, 'Recette utilisée (facultatif)'), recipe, h('label', {}, 'Mes notes'), notes);
+  if (isNew) panel.append(h('label', {}, 'Photos'), h('button', { class: 'btn secondary', type: 'button', onclick: () => pic.click() }, '📷 Choisir des photos'), pic, picInfo);
+  panel.append(h('div', { class: 'prow' }, cancel, save));
+  if (!isNew) panel.append(h('div', { class: 'prow' }, h('button', { class: 'btn danger', type: 'button', onclick: () => delReal(r) }, 'Supprimer cette réalisation')));
+  const sh = $('sheet'); sh.replaceChildren(panel); sh.classList.remove('hidden');
+  sh.onclick = e => { if (e.target === sh) closeSheet(); };
+
+  save.onclick = async () => {
+    const name = title.value.trim() || 'Sans titre';
+    const ap = { d: date.value || todayStr(), r: String(rating) };
+    save.disabled = true; save.textContent = 'Enregistrement…';
+    try {
+      if (isNew) {
+        const root = await ensureRealRoot();
+        const meta = await (await api(`${API}/files?fields=${RF}`, { method: 'POST', headers: JSONH,
+          body: JSON.stringify({ name, mimeType: FOLDER_MIME, parents: [root], description: notes.value, appProperties: recipe.value ? { ...ap, recipe: recipe.value } : ap }) })).json();
+        reals.push(meta); closeSheet();
+        if (pics.length) await addPhotos(meta, pics);
+        render(); openReal(meta.id);
+      } else {
+        await patchReal(r, { name, description: notes.value, appProperties: { ...ap, recipe: recipe.value || null } });
+        closeSheet(); render(); renderDetail(); toast('Enregistré ✔');
+      }
+    } catch (e) { save.disabled = false; save.textContent = isNew ? 'Créer' : 'Enregistrer'; toast('Échec : ' + e.message, 5000); }
+  };
+}
+async function delReal(r) {
+  if (!confirm(`Supprimer « ${r.name} » et toutes ses photos ? (elles iront à la corbeille Google Drive)`)) return;
+  try {
+    await api(`${API}/files/${r.id}?fields=id`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ trashed: true }) });
+    reals = reals.filter(x => x.id !== r.id); photosCache.delete(r.id); closeSheet();
+    if (curR === r) history.back();
+    render(); toast('Réalisation supprimée');
+  } catch (e) { toast('Échec : ' + e.message, 5000); }
+}
 
 /* ===================== Démarrage ===================== */
 async function enterApp() {
@@ -529,7 +905,7 @@ $('signin').addEventListener('click', startSignIn);
 $('signout').addEventListener('click', () => {
   if (!confirm('Se déconnecter ?')) return;
   if (token) fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(token), { method: 'POST', mode: 'no-cors' }).catch(() => {});
-  token = null; store.del('tok'); store.del('signedIn'); store.del('folderId'); blobCache.clear(); files = [];
+  token = null; store.del('tok'); store.del('signedIn'); store.del('folderId'); blobCache.clear(); files = []; reals = []; realsLoaded = false; realRoot = null; photosCache.clear();
   show('login');
 });
 
