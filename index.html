@@ -137,7 +137,6 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px c
 <div id="toast" class="hidden"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://accounts.google.com/gsi/client" async defer onload="window.__gsi=true;window.dispatchEvent(new Event('gsi'))"></script>
 <script>
 'use strict';
 /* ===================== Configuration ===================== */
@@ -359,7 +358,7 @@ async function uploadFile(file) {
 /* ===================== Lecteur ===================== */
 let cur = null, curBlob = null, pdfDoc = null, zoom = 1, io = null;
 const blobCache = new Map();
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
 async function getBlob(f) {
   if (blobCache.has(f.id)) return blobCache.get(f.id);
@@ -377,6 +376,7 @@ async function openFile(f) {
   try {
     const blob = await getBlob(f); if (cur !== f) return; curBlob = blob;
     if (isPdf(f)) {
+      if (!window.pdfjsLib) throw new Error('lecteur PDF non chargé (vérifiez la connexion internet)');
       pdfDoc = await pdfjsLib.getDocument({ data: await blob.arrayBuffer() }).promise;
       if (cur !== f) return; $('vmsg').textContent = ''; await buildPages();
     } else if (isImg(f)) {
@@ -455,6 +455,7 @@ async function enterApp() {
 }
 async function startSignIn() {
   $('loginErr').textContent = '';
+  try { await ensureGsi(); } catch (e) { $('loginErr').textContent = 'Chargement de Google impossible (' + e.message + '). Vérifiez votre connexion puis réessayez.'; return; }
   try { await requestToken(store.get('signedIn') ? '' : 'consent'); await enterApp(); }
   catch (e) {
     if (store.get('signedIn')) { try { await requestToken('consent'); await enterApp(); return; } catch (e2) { e = e2; } }
@@ -469,16 +470,34 @@ $('signout').addEventListener('click', () => {
   show('login');
 });
 
-function boot() {
-  if (!clientId) { show('login'); $('signin').classList.add('hidden'); $('loginErr').textContent = 'Application non configurée : l\'identifiant Google (GOOGLE_CLIENT_ID) est à renseigner dans index.html.'; return; }
-  const go = () => {
-    initTokenClient();
-    if (loadSavedToken()) enterApp();
-    else if (store.get('signedIn')) { show('login'); $('signin').textContent = 'Reprendre la session Google'; }
-    else show('login');
-  };
-  if (window.__gsi || (window.google && google.accounts)) go(); else window.addEventListener('gsi', go, { once: true });
+function gsiReady() { return !!(window.google && google.accounts && google.accounts.oauth2); }
+function loadGsi() {
+  return new Promise((res, rej) => {
+    if (gsiReady()) return res();
+    const t = setTimeout(() => rej(new Error('délai dépassé')), 10000);
+    const done = () => { clearTimeout(t); gsiReady() ? res() : rej(new Error('script Google indisponible')); };
+    const old = document.getElementById('gsi-script');
+    if (old) old.remove();
+    const sc = document.createElement('script'); sc.id = 'gsi-script';
+    sc.src = 'https://accounts.google.com/gsi/client'; sc.onload = done;
+    sc.onerror = () => { clearTimeout(t); rej(new Error('impossible de charger le script Google')); };
+    document.head.append(sc);
+  });
 }
+async function ensureGsi() {
+  if (tokenClient) return;
+  await loadGsi(); initTokenClient();
+}
+function boot() {
+  // Le bouton est TOUJOURS visible, quoi qu'il arrive au chargement.
+  show('login');
+  if (!clientId) { $('signin').classList.add('hidden'); $('loginErr').textContent = 'Application non configurée : l\'identifiant Google (GOOGLE_CLIENT_ID) est à renseigner dans index.html.'; return; }
+  ensureGsi().then(() => {
+    if (loadSavedToken()) enterApp();
+    else if (store.get('signedIn')) $('signin').textContent = 'Reprendre la session Google';
+  }).catch(e => { $('loginErr').textContent = 'Chargement de Google impossible (' + e.message + '). Touchez le bouton pour réessayer.'; });
+}
+window.addEventListener('error', e => { if ($('login') && !$('login').classList.contains('hidden')) $('loginErr').textContent = 'Erreur : ' + e.message; });
 boot();
 </script>
 </body>
