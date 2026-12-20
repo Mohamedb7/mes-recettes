@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Recettes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
 <style>
 :root{--bg:#faf7f2;--card:#fff;--text:#2b2118;--muted:#8a7d70;--accent:#d9480f;--line:#eadfd2;--star:#f59f00;--r:14px}
@@ -77,6 +77,13 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px c
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));background:#2b2118;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;max-width:90%;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .spin{width:34px;height:34px;border:4px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s 1s linear infinite}
 @keyframes s{to{transform:rotate(360deg)}}
+
+#install{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:40;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 12px 12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 6px 22px rgba(0,0,0,.25);font-size:14px}
+#install .t{flex:1;line-height:1.35}
+#install .btn{padding:9px 16px;font-size:15px}
+#install .x{width:32px;height:32px;display:grid;place-items:center;color:var(--muted);font-size:20px}
+#install .ico{display:inline-block;vertical-align:-5px;width:20px;height:20px;margin:0 2px}
+.fab.up{bottom:calc(96px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
@@ -132,6 +139,12 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px c
     <button class="iconbtn" id="vdel" aria-label="Corbeille"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
   </div>
   <div id="vbody"><div id="vmsg"></div><div id="pages"></div></div>
+</div>
+
+<div id="install" class="hidden">
+  <div class="t" id="installTxt"></div>
+  <button class="btn hidden" id="installBtn">Installer</button>
+  <button class="x" id="installX" aria-label="Fermer">×</button>
 </div>
 
 <div id="toast" class="hidden"></div>
@@ -531,6 +544,32 @@ function boot() {
   if (store.get('signedIn')) $('signin').textContent = 'Reprendre la session Google';
 }
 window.addEventListener('error', e => { if ($('login') && !$('login').classList.contains('hidden')) $('loginErr').textContent = 'Erreur : ' + e.message; });
+
+/* ===================== Installation (PWA) ===================== */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+(function () {
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (standalone || store.get('installDismissed')) return;
+  const box = $('install'), txt = $('installTxt'), btn = $('installBtn');
+  const shareIcon = '<svg class="ico" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+  const open = () => { box.classList.remove('hidden'); $('fab').classList.add('up'); };
+  const close = (forever) => { box.classList.add('hidden'); $('fab').classList.remove('up'); if (forever) store.set('installDismissed', true); };
+  $('installX').addEventListener('click', () => close(true));
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (isIOS) {
+    // Safari iOS : pas de bannière automatique, on explique le geste.
+    txt.innerHTML = '<b>Installer l\'appli</b><br>Touchez ' + shareIcon + ' <b>Partager</b>, puis <b>Sur l\'écran d\'accueil</b>.';
+    setTimeout(open, 2500);
+  } else {
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      txt.innerHTML = '<b>Installer l\'appli</b><br>Accès direct depuis votre écran d\'accueil.';
+      btn.classList.remove('hidden'); open();
+      btn.onclick = async () => { box.classList.add('hidden'); $('fab').classList.remove('up'); e.prompt(); await e.userChoice; };
+    });
+  }
+  window.addEventListener('appinstalled', () => close(false));
+})();
 boot();
 </script>
 </body>
