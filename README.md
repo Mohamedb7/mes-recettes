@@ -4,20 +4,23 @@ Application web (sans serveur, optimisée iPhone) pour consulter, rechercher, me
 
 Fichiers : `index.html`, `manifest.json`, `icon-180.png`, `icon-512.png`. Tout est statique.
 
-## 1. Créer l'identifiant Google (5 min, une seule fois)
+## 1. Créer l'identifiant Google (une seule fois, par le propriétaire)
 
-Le connecteur Google Drive de Claude ne sert qu'à moi pour travailler. Une application web a besoin de son propre identifiant OAuth :
+Les utilisateurs ne voient qu'un bouton « Se connecter avec Google ». Seul le propriétaire fait cette étape, ~5 min :
 
-1. https://console.cloud.google.com → créer un projet (ex. « Recettes »).
-2. **API et services → Bibliothèque** → activer **Google Drive API**.
-3. **Écran de consentement OAuth** → type *Externe* → renseigner le nom de l'appli et votre e-mail. Ajouter la portée `.../auth/drive`. Laisser en mode **Test** et ajouter dans *Utilisateurs de test* les comptes Google autorisés (jusqu'à 100). Pour ouvrir à n'importe qui, il faudra la validation Google (portée « restreinte »).
-4. **Identifiants → Créer des identifiants → ID client OAuth → Application Web**.
-   - *Origines JavaScript autorisées* : l'adresse où l'appli sera hébergée (ex. `https://votrenom.github.io`), et `http://localhost:8080` pour tester.
-5. Copier l'ID client (`xxxx.apps.googleusercontent.com`). Au premier lancement l'appli le demande, ou collez-le dans `GOOGLE_CLIENT_ID` en haut du script de `index.html`.
+1. Aller sur https://console.cloud.google.com → créer un projet (ex. « Recettes »).
+2. Menu **API et services → Bibliothèque** → chercher **Google Drive API** → *Activer*.
+3. **API et services → Écran de consentement OAuth** (ou « Google Auth Platform ») → type **Externe** → nom de l'appli « Mes recettes », e-mail de contact. Dans *Accès aux données*, ajouter la portée `https://www.googleapis.com/auth/drive`. Dans *Utilisateurs de test*, ajouter les adresses Gmail autorisées (jusqu'à 100).
+4. **Identifiants → Créer des identifiants → ID client OAuth → Application Web**. Dans **Origines JavaScript autorisées**, ajouter exactement `https://mohamedb7.github.io` (pas de `/mes-recettes`, pas de `/` final).
+5. Copier l'ID client (`xxxx.apps.googleusercontent.com`) et l'envoyer au développeur, ou le coller dans `index.html` à la ligne `const GOOGLE_CLIENT_ID = '';`, puis commit.
+
+L'ID client n'est pas secret : il peut rester dans le code public.
+
+Remarque : tant que l'écran de consentement est en mode « Test », seuls les utilisateurs de test peuvent se connecter (et Google affiche « application non validée » → *Paramètres avancés → Continuer*). Ouvrir à tout le monde exige la validation Google de la portée `drive`.
 
 ## 2. Héberger (HTTPS obligatoire)
 
-Déposez les 4 fichiers sur GitHub Pages, Netlify, Cloudflare Pages, etc. Test local : `python3 -m http.server 8080` puis http://localhost:8080.
+Hébergé sur GitHub Pages : https://mohamedb7.github.io/mes-recettes/ (déploiement automatique à chaque commit sur `main`). Test local : `python3 -m http.server 8080` puis http://localhost:8080.
 
 ## 3. Sur iPhone
 

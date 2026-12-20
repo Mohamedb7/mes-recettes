@@ -84,15 +84,6 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px c
 <!-- Chargement -->
 <div id="loading" class="center"><div class="spin"></div></div>
 
-<!-- Configuration (Client ID Google) -->
-<div id="setup" class="center hidden">
-  <div class="logo">🔧</div>
-  <h1>Configuration</h1>
-  <p>Collez l'identifiant client OAuth Google (type « Application Web »). Voir le guide README.</p>
-  <input type="text" id="cid" placeholder="xxxx.apps.googleusercontent.com" autocapitalize="off" autocorrect="off" spellcheck="false">
-  <button class="btn" id="cidSave">Enregistrer</button>
-</div>
-
 <!-- Connexion -->
 <div id="login" class="center hidden">
   <div class="logo">🍳</div>
@@ -100,7 +91,6 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px c
   <p>Connectez-vous avec Google. Vos fichiers sont rangés dans le dossier « pdf Cuisine » de votre Drive (créé automatiquement s'il n'existe pas).</p>
   <button class="btn" id="signin">Se connecter avec Google</button>
   <div class="err" id="loginErr"></div>
-  <button class="btn secondary hidden" id="resetCid">Changer l'identifiant client</button>
 </div>
 
 <!-- Application -->
@@ -151,7 +141,8 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px c
 <script>
 'use strict';
 /* ===================== Configuration ===================== */
-// Option 1 : mettez ici votre identifiant client Google (sinon l'appli le demandera au 1er lancement).
+// >>> À REMPLIR UNE SEULE FOIS par le propriétaire de l'appli (voir README, étape 1) <<<
+// Les utilisateurs n'ont rien à saisir : ils voient seulement « Se connecter avec Google ».
 const GOOGLE_CLIENT_ID = '';
 const FOLDER_NAME = 'pdf Cuisine';
 // Portée "drive" : nécessaire pour voir les fichiers déjà présents dans le dossier (pas seulement ceux créés par l'appli).
@@ -181,14 +172,14 @@ function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
   clearTimeout(toastT); if (ms) toastT = setTimeout(() => t.classList.add('hidden'), ms);
 }
-function show(id) { for (const s of ['loading', 'setup', 'login', 'app']) $(s).classList.toggle('hidden', s !== id); }
+function show(id) { for (const s of ['loading', 'login', 'app']) $(s).classList.toggle('hidden', s !== id); }
 function fmtSize(n) { n = +n; if (!n) return ''; return n > 1e6 ? (n / 1e6).toFixed(1) + ' Mo' : Math.max(1, Math.round(n / 1e3)) + ' Ko'; }
 const isPdf = f => f.mimeType === 'application/pdf' || /\.pdf$/i.test(f.name);
 const isImg = f => (f.mimeType || '').startsWith('image/');
 const ext = f => ((f.name.match(/\.([a-z0-9]+)$/i) || [, '?'])[1]).toUpperCase().slice(0, 4);
 
 /* ===================== Authentification Google ===================== */
-let clientId = GOOGLE_CLIENT_ID || store.get('clientId') || '';
+const clientId = GOOGLE_CLIENT_ID;
 let token = null, tokenExp = 0, tokenClient = null;
 
 function loadSavedToken() {
@@ -477,15 +468,9 @@ $('signout').addEventListener('click', () => {
   token = null; store.del('tok'); store.del('signedIn'); store.del('folderId'); blobCache.clear(); files = [];
   show('login');
 });
-$('cidSave').addEventListener('click', () => {
-  const v = $('cid').value.trim(); if (!/\.apps\.googleusercontent\.com$/.test(v)) { toast('Identifiant invalide'); return; }
-  store.set('clientId', v); location.reload();
-});
-$('resetCid').addEventListener('click', () => { store.del('clientId'); location.reload(); });
 
 function boot() {
-  if (!clientId) return show('setup');
-  if (!GOOGLE_CLIENT_ID) $('resetCid').classList.remove('hidden');
+  if (!clientId) { show('login'); $('signin').classList.add('hidden'); $('loginErr').textContent = 'Application non configurée : l\'identifiant Google (GOOGLE_CLIENT_ID) est à renseigner dans index.html.'; return; }
   const go = () => {
     initTokenClient();
     if (loadSavedToken()) enterApp();
