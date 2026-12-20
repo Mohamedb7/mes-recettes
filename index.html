@@ -96,15 +96,16 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px 1
 .glass{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(20,15,10,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .glass svg{width:22px;height:22px}
 .glass.star-on svg{fill:var(--star);stroke:var(--star)}
-.rgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
-@media (min-width:700px){.rgrid{grid-template-columns:repeat(3,1fr)}}
-.rcard{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:4/5;background:var(--line);box-shadow:0 4px 14px rgba(0,0,0,.14);cursor:pointer}
+.rgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media (min-width:600px){.rgrid{grid-template-columns:repeat(3,1fr)}}
+@media (min-width:1000px){.rgrid{grid-template-columns:repeat(4,1fr)}}
+.rcard{position:relative;border-radius:16px;overflow:hidden;aspect-ratio:1/1;background:var(--line);box-shadow:0 4px 14px rgba(0,0,0,.14);cursor:pointer}
 .rcard:active{transform:scale(.98)}
 .rcover{position:absolute;inset:0;display:grid;place-items:center;font-size:44px;background:linear-gradient(135deg,#f4a261,#e76f51)}
 .rcover img{width:100%;height:100%;object-fit:cover;animation:fade .4s}
 .rcard::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.75) 0%,rgba(0,0,0,0) 55%);pointer-events:none}
-.rover{position:absolute;left:12px;right:12px;bottom:11px;color:#fff;z-index:2;pointer-events:none}
-.rtitle{font:700 17px/1.2 ui-serif,"New York",Georgia,serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+.rover{position:absolute;left:10px;right:10px;bottom:9px;color:#fff;z-index:2;pointer-events:none}
+.rtitle{font:700 15px/1.2 ui-serif,"New York",Georgia,serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 6px rgba(0,0,0,.5)}
 .rsub{font-size:12px;opacity:.9;margin-top:3px}
 .rsub b{color:#ffd166;font-weight:400;letter-spacing:1px}
 .rcount{position:absolute;top:10px;right:10px;z-index:2;background:rgba(20,15,10,.5);color:#fff;font-size:12px;border-radius:999px;padding:3px 9px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);pointer-events:none}
