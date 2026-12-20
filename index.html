@@ -221,7 +221,9 @@ header{padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:0;b
 .cbadge svg{width:13px;height:13px;fill:currentColor}
 .orow .lb svg{width:14px;height:14px;fill:var(--star);stroke:var(--star);vertical-align:-2px}
 .orow button svg{width:20px;height:20px}
-.orow button.cv svg{fill:var(--star);stroke:var(--star)}
+.orow button.cv svg{fill:none;stroke:currentColor;opacity:.45}
+.orow button.cv:active svg{opacity:.9}
+.cset svg{fill:none;stroke:#fff;opacity:.7}
 .rate button svg{width:34px;height:34px;stroke-width:1.5}
 .rate button.on svg{fill:var(--star);stroke:var(--star)}
 .rate button{display:grid;place-items:center}
