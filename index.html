@@ -364,6 +364,20 @@ button:active{transform:scale(.94)}
 .dlg.danger .dlgbtns button.ok{background:#e03131}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
 
+
+/* sous-onglets Documents / Vidéos + aperçus plus compacts */
+.subseg{margin-top:10px}
+.subseg+.seg{margin-top:8px}
+.grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))!important;gap:10px!important}
+.grid .card{border-radius:14px}
+.grid .meta{padding:7px 8px 9px}
+.grid .name{font-size:12.5px}.grid .sub{font-size:11px}
+.grid .thumb{font-size:18px}
+.grid .fav{width:30px;height:30px;top:5px;right:5px}.grid .fav svg{width:15px;height:15px}
+.vcard .thumb{aspect-ratio:9/12}
+.vplay{position:absolute;left:50%;top:0;transform:translate(-50%,0);margin-top:calc(66.67% - 18px);width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(20,15,10,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);pointer-events:none}
+.vplay svg{width:16px;height:16px;fill:#fff;margin-left:2px}
+#lightbox.recipes #lbcover{display:none}
 </style>
 </head>
 <body>
@@ -399,6 +413,10 @@ button:active{transform:scale(.94)}
           <option value="name">A → Z</option>
           <option value="recent">Consultées récemment</option>
         </select>
+      </div>
+      <div class="seg subseg" id="subseg">
+        <button class="on" data-sub="docs" id="subDocs"><span data-i="book"></span><span class="lbl">Documents</span></button>
+        <button data-sub="videos" id="subVids"><span data-i="video"></span><span class="lbl">Vidéos</span></button>
       </div>
       <div class="seg" id="seg">
         <button class="on" data-v="all" id="tabAll"><span data-i="book"></span><span class="lbl">Toutes</span></button>
@@ -622,7 +640,7 @@ function loadSavedToken() {
   if (s && s.exp > Date.now() + 60000) { token = s.t; tokenExp = s.exp; return true; }
   return false;
 }
-function goToGoogle(interactive) {
+function goToGoogle(interactive, hint) {
   const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
   localStorage.setItem('oauthState', state);
   const p = new URLSearchParams({
@@ -630,6 +648,7 @@ function goToGoogle(interactive) {
     scope: SCOPE, state, include_granted_scopes: 'true'
   });
   if (interactive) p.set('prompt', 'select_account consent');
+  else if (hint) { p.set('prompt', 'none'); p.set('login_hint', hint); localStorage.setItem('oauthSilent', '1'); }
   location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + p);
 }
 // Lit le jeton au retour de Google. Renvoie 'ok', 'error:<message>' ou null (pas de retour OAuth).
@@ -639,18 +658,34 @@ function handleOAuthReturn() {
   if (!q.has('access_token') && !q.has('error')) return null;
   history.replaceState(null, '', location.pathname);
   const state = localStorage.getItem('oauthState'); localStorage.removeItem('oauthState');
-  if (q.has('error')) return 'error:' + (q.get('error_description') || q.get('error'));
+  const silent = localStorage.getItem('oauthSilent') === '1'; localStorage.removeItem('oauthSilent');
+  if (q.has('error')) return silent ? 'silent:' + q.get('error') : 'error:' + (q.get('error_description') || q.get('error'));
   if (!state || q.get('state') !== state) return 'error:état de sécurité invalide, réessayez';
   token = q.get('access_token'); tokenExp = Date.now() + (+q.get('expires_in') - 60) * 1000;
   store.set('tok', { t: token, exp: tokenExp }); store.set('signedIn', true);
   return 'ok';
 }
+// Renouvellement automatique : Google ne donne que des jetons d'1 h (sans serveur, pas de jeton longue durée).
+// On repart donc discrètement chez Google avec « prompt=none » + l'adresse déjà connue : si la session Google est active,
+// on revient connecté sans aucun clic (simple flash). Sinon, on affiche le bouton.
+function silentRenew() {
+  const hint = store.get('hint'); let last = 0;
+  try { last = +sessionStorage.getItem('silentAt') || 0; } catch {}
+  if (!hint || !store.get('signedIn') || Date.now() - last < 60000) return false;
+  try { sessionStorage.setItem('silentAt', String(Date.now())); } catch {}
+  show('loading'); goToGoogle(false, hint); return true;
+}
 async function ensureToken() {
   if (token && Date.now() < tokenExp) return token;
-  token = null; show('login'); $('signin').textContent = 'Reprendre la session Google';
+  token = null;
+  if (silentRenew()) throw new Error('Reconnexion…');
+  show('login'); $('signin').textContent = 'Reprendre la session Google';
   $('loginErr').textContent = 'Session expirée, touchez le bouton pour continuer.';
   throw new Error('Session expirée');
 }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && store.get('signedIn') && !$('app').classList.contains('hidden') && Date.now() > tokenExp - 120000) silentRenew();
+});
 async function api(url, opts = {}, retry = true) {
   await ensureToken();
   const r = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + token } });
@@ -695,7 +730,7 @@ async function listQuery(extra = '') {
 }
 
 /* ===================== État & liste ===================== */
-let files = [], view = 'all', query = '', sortBy = 'name', contentHits = new Set(), searchSeq = 0;
+let sub = store.get('sub') === 'videos' ? 'videos' : 'docs', files = [], view = 'all', query = '', sortBy = 'name', contentHits = new Set(), searchSeq = 0;
 
 async function loadFiles() {
   try { files = await listQuery(); files.forEach(f => { f.lv = +((f.appProperties || {}).lv || 0); }); } catch (e) { toast('Erreur : ' + e.message, 5000); }
@@ -709,22 +744,35 @@ function matches(f) {
 }
 function render() {
   const list = $('list'); list.replaceChildren();
-  renderTagBar($('tagsR'), files, ftags, render);
-  let items = files.filter(f => (view === 'all' || f.starred) && matches(f) && [...ftags].every(t => getTags(f).includes(t)));
+  const vids = sub === 'videos', all = files.filter(f => isVid(f) === vids);
+  renderTagBar($('tagsR'), all, ftags, render);
+  let items = all.filter(f => (view === 'all' || f.starred) && matches(f) && [...ftags].every(t => getTags(f).includes(t)));
   items.sort(sortBy === 'recent' ? (a, b) => (b.lv - a.lv) || b.modifiedTime.localeCompare(a.modifiedTime) : (a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base', numeric: true }));
-  const nf = files.filter(f => f.starred).length;
-  $('tabAll').querySelector('.lbl').textContent = `Toutes (${files.length})`;
+  const nf = all.filter(f => f.starred).length, nv = files.filter(isVid).length;
+  $('tabAll').querySelector('.lbl').textContent = `Toutes (${all.length})`;
   $('tabFav').querySelector('.lbl').textContent = `Favoris (${nf})`;
-  $('cntR').textContent = files.length ? `${files.length} recette${files.length > 1 ? 's' : ''}` : '';
+  $('subDocs').querySelector('.lbl').textContent = `Documents (${files.length - nv})`;
+  $('subVids').querySelector('.lbl').textContent = `Vidéos (${nv})`;
+  $('subDocs').classList.toggle('on', !vids); $('subVids').classList.toggle('on', vids);
+  $('cntR').textContent = all.length ? (vids ? `${all.length} vidéo${all.length > 1 ? 's' : ''}` : `${all.length} document${all.length > 1 ? 's' : ''}`) : '';
+  $('q').placeholder = vids ? 'Rechercher une vidéo' : 'Rechercher une recette';
+  list.classList.toggle('vids', vids);
   if (!items.length) {
-    list.append(h('div', { class: 'empty' },
-      files.length ? (view === 'fav' && !query ? 'Aucun favori pour l\'instant. Touchez l\'étoile d\'une recette pour l\'ajouter.' : 'Aucun résultat.') : 'Aucun fichier. Touchez + pour ajouter vos PDF.'));
+    list.append(h('div', { class: 'empty' }, all.length
+      ? (view === 'fav' && !query ? 'Aucun favori pour l\'instant. Touchez l\'étoile pour en ajouter.' : 'Aucun résultat.')
+      : (vids ? 'Aucune vidéo. Touchez + pour en ajouter.' : 'Aucun fichier. Touchez + pour ajouter vos PDF.')));
     return;
   }
   const grid = h('div', { class: 'grid' });
-  for (const f of items) grid.append(card(f));
+  items.forEach((f, i) => grid.append(card(f, vids ? () => openVideos(items.filter(isVid), f) : null)));
   list.append(grid);
 }
+document.querySelectorAll('#subseg button').forEach(b => b.addEventListener('click', () => {
+  sub = b.dataset.sub; store.set('sub', sub); ftags.clear && ftags.clear(); render(); playEnter($('list'));
+}));
+// Lecture d'une vidéo du dossier « pdf Cuisine » : on réutilise le plein écran des réalisations.
+function openVideos(vlist, f) { lbMode = 'recipes'; $('lightbox').classList.add('recipes'); openLightbox(vlist, Math.max(0, vlist.indexOf(f))); }
+
 /* ===================== Vignettes (aperçu 1re page) ===================== */
 // 1) vignette Drive (thumbnailLink, récupérée avec le jeton)  2) sinon rendu de la page 1 avec pdf.js.
 // Résultat mis en cache dans IndexedDB (clé = id + date de modification) : instantané aux visites suivantes.
@@ -832,16 +880,16 @@ const mkObs = root => new IntersectionObserver((es, o) => es.forEach(en => {
 }), { root, rootMargin: '300px' });
 const thumbObs = mkObs($('main')), thumbObs2 = mkObs($('rdetail'));
 
-function card(f) {
+function card(f, onOpen) {
   const thumb = h('div', { class: 'thumb' }, ext(f));
   thumb.dataset.id = f.id; thumbObs.observe(thumb); thumb._f = f;
   const star = h('button', { class: 'fav' + (f.starred ? ' star-on' : ''), 'aria-label': 'Favori', onclick: e => { e.stopPropagation(); toggleStar(f); } },
     svgStar());
   const d = new Date(f.modifiedTime).toLocaleDateString('fr-FR');
-  return h('div', { class: 'card', role: 'button', onclick: () => openFile(f) },
-    thumb, star,
+  return h('div', { class: 'card' + (isVid(f) ? ' vcard' : ''), role: 'button', onclick: () => onOpen ? onOpen() : openFile(f) },
+    thumb, isVid(f) ? h('span', { class: 'vplay' }, icon(IC.play)) : null, star,
     h('div', { class: 'meta' },
-      h('div', { class: 'name' }, f.name.replace(/\.pdf$/i, '')), tagRow(f, 3, ''),
+      h('div', { class: 'name' }, f.name.replace(/\.(pdf|mp4|mov|m4v)$/i, '')), tagRow(f, 2, ''),
       h('div', { class: 'sub' }, [fmtSize(f.size), d].filter(Boolean).join(' · '), contentHits.has(f.id) && !norm(f.name).includes(norm(query).split(/\s+/)[0]) ? h('span', { class: 'badge' }, 'contenu') : null)));
 }
 function svgStar() {
@@ -1289,7 +1337,7 @@ function videoSlide(sl, p) {
   };
   sl.replaceChildren(wrap);
 }
-let lbPhotos = [], lbIdx = 0, lbObs = null;
+let lbPhotos = [], lbIdx = 0, lbObs = null, lbMode = 'real';
 function openLightbox(photos, idx) {
   lbPhotos = photos; lbIdx = idx;
   const lb = $('lightbox'), track = $('lbtrack'); track.replaceChildren();
@@ -1303,12 +1351,12 @@ function openLightbox(photos, idx) {
   photos.forEach(p => { const sl = h('div', { class: 'lbslide' }, h('div', { class: 'spin' })); sl._p = p; track.append(sl); lbObs.observe(sl); });
   lb.classList.remove('hidden');
   track.style.scrollBehavior = 'auto'; track.scrollLeft = idx * track.clientWidth; updateLbCount();
-  pushOverlay(() => { lb.classList.add('hidden'); track.replaceChildren(); lbObs && lbObs.disconnect(); });
+  pushOverlay(() => { lb.classList.add('hidden'); lb.classList.remove('recipes'); lbMode = 'real'; track.replaceChildren(); lbObs && lbObs.disconnect(); });
 }
 function updateLbCount() {
   const t = $('lbtrack'); lbIdx = Math.max(0, Math.min(lbPhotos.length - 1, Math.round(t.scrollLeft / (t.clientWidth || 1))));
   $('lbcount').textContent = `${lbIdx + 1} / ${lbPhotos.length}`;
-  const isCover = curR && (rinfo(curR).cover || (lbPhotos[0] && lbPhotos[0].id)) === lbPhotos[lbIdx].id;
+  const isCover = lbMode === 'real' && curR && (rinfo(curR).cover || (lbPhotos[0] && lbPhotos[0].id)) === lbPhotos[lbIdx].id;
   $('lbcover').classList.toggle('star-on', !!isCover);
 }
 $('lbtrack').addEventListener('scroll', updateLbCount, { passive: true });
@@ -1336,7 +1384,14 @@ async function delMedia(p, r, fromLb) {
     renderDetail(true); renderRealsView(); toast(isVid(p) ? 'Vidéo supprimée' : 'Photo supprimée');
   } catch (e) { toast('Échec : ' + e.message, 4000); }
 }
-$('lbdel').addEventListener('click', () => delMedia(lbPhotos[lbIdx], curR, true));
+$('lbdel').addEventListener('click', async () => {
+  if (lbMode !== 'recipes') return delMedia(lbPhotos[lbIdx], curR, true);
+  const f = lbPhotos[lbIdx]; if (!f || !(await ask({ title: 'Supprimer cette vidéo ?', text: 'Elle ira dans la corbeille de Google Drive.', ok: 'Supprimer', danger: true }))) return;
+  try {
+    await api(`${API}/files/${f.id}?fields=id`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ trashed: true }) });
+    files = files.filter(x => x.id !== f.id); vidCache.delete(f.id); blobCache.delete(f.id); history.back(); render(); toast('Vidéo supprimée');
+  } catch (e) { toast('Échec : ' + e.message, 4000); }
+});
 
 /* ---------- Formulaire (création / modification) ---------- */
 function closeSheet() { $('sheet').classList.add('hidden'); $('sheet').replaceChildren(); }
@@ -1783,19 +1838,25 @@ function playEnter(el) { el.classList.add('enter'); clearTimeout(el._en); el._en
 
 /* ===================== Démarrage ===================== */
 async function enterApp() {
-  show('app'); sortBy = store.get('sort') || 'name'; $('sort').value = sortBy; showSection(section);
+  show('app'); sortBy = store.get('sort') || 'name'; $('sort').value = sortBy; showSection(section); store.del('needChooser');
+  if (!store.get('hint')) api(`${API}/about?fields=user(emailAddress)`).then(r => r.json()).then(j => j.user && j.user.emailAddress && store.set('hint', j.user.emailAddress)).catch(() => {});
   $('list').replaceChildren(h('div', { class: 'empty' }, 'Chargement…'));
   try { await ensureFolder(); await loadFiles(); } catch (e) {
     if ($('app').classList.contains('hidden')) return;
     $('list').replaceChildren(h('div', { class: 'empty' }, 'Erreur : ' + e.message));
   }
 }
-function startSignIn() { $('loginErr').textContent = ''; goToGoogle(!store.get('signedIn')); }
+function startSignIn() {
+  $('loginErr').textContent = '';
+  const hint = store.get('hint');
+  if (hint && store.get('signedIn') && !store.get('needChooser')) goToGoogle(false, hint);
+  else { store.del('needChooser'); goToGoogle(true); }
+}
 $('signin').addEventListener('click', startSignIn);
 document.querySelectorAll('.js-signout').forEach(b => b.addEventListener('click', async () => {
   if (!(await ask({ title: 'Se déconnecter ?', text: 'Vos fichiers restent dans votre Google Drive.', ok: 'Se déconnecter', ic: IC.logout }))) return;
   if (token) fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(token), { method: 'POST', mode: 'no-cors' }).catch(() => {});
-  token = null; store.del('tok'); store.del('signedIn'); store.del('folderId'); blobCache.clear(); files = []; reals = []; realsLoaded = false; realRoot = null; photosCache.clear();
+  token = null; store.del('tok'); store.del('signedIn'); store.del('hint'); store.del('folderId'); blobCache.clear(); files = []; reals = []; realsLoaded = false; realRoot = null; photosCache.clear();
   show('login');
 }));
 
@@ -1805,9 +1866,10 @@ function boot() {
   if (!clientId) { $('signin').classList.add('hidden'); $('loginErr').textContent = 'Application non configurée : l\'identifiant Google (GOOGLE_CLIENT_ID) est à renseigner dans index.html.'; return; }
   const r = handleOAuthReturn();
   if (r === 'ok') return void enterApp();
+  if (r && r.startsWith('silent:')) { store.set('needChooser', true); $('signin').textContent = 'Reprendre la session Google'; $('loginErr').textContent = 'Pour votre sécurité, Google demande de confirmer votre compte.'; return; }
   if (r) { $('loginErr').textContent = 'Connexion refusée par Google : ' + r.slice(6); return; }
   if (loadSavedToken()) return void enterApp();
-  if (store.get('signedIn')) $('signin').textContent = 'Reprendre la session Google';
+  if (store.get('signedIn')) { $('signin').textContent = 'Reprendre la session Google'; silentRenew(); }
 }
 window.addEventListener('error', e => { if ($('login') && !$('login').classList.contains('hidden')) $('loginErr').textContent = 'Erreur : ' + e.message; });
 
