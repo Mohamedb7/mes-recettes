@@ -455,6 +455,12 @@ button:active{transform:scale(.94)}
 .ybtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .plrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line,#eadfd0);border-radius:14px;background:#fff;margin-top:8px;cursor:pointer}
 .plrow .pt{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plhead{display:flex;align-items:center;justify-content:space-between;margin-top:14px}.plhead label{margin:0}
+.pltools{margin-top:6px}
+.plrow.off{opacity:.55}
+.plchk{flex:0 0 22px;width:22px;height:22px;border-radius:7px;border:2px solid #d9c9b4;display:flex;align-items:center;justify-content:center;background:#fff;box-sizing:border-box}
+.plchk.on{background:var(--accent);border-color:var(--accent)}
+.plchk svg{width:14px;height:14px;stroke:#fff;fill:none;stroke-width:3}
 .plrow .pc{color:var(--muted);font-size:12px}
 .ypv{flex:0 0 100%;font-size:12px;color:var(--accent);font-weight:600;padding-left:4px;word-break:break-word}
 .yirow .fld{padding:8px 10px;font-size:14px}
@@ -1103,12 +1109,39 @@ function openPlaylistImport() {
       toast(`${vids.length} vidéos lues dans « ${title || 'la playlist'} »`, 3500);
     } catch (e) { fail(e); }
   };
+  // Choix des playlists à afficher : les cases décochées sont masquées (mémorisé sur l'appareil).
+  let plAll = [], choosing = false, plQ = '';
+  const hidden = new Set(store.get('plHidden') || []);
+  const saveHidden = () => store.set('plHidden', [...hidden]);
+  const chooseBtn = h('button', { class: 'btn secondary sm', type: 'button' }, 'Choisir');
+  const plTools = h('div', { class: 'pltools' });
+  const search = h('input', { type: 'search', class: 'fld', placeholder: 'Filtrer mes playlists…', dir: 'auto' });
+  search.addEventListener('input', () => { plQ = norm(search.value); drawPl(); });
+  const drawPl = () => {
+    chooseBtn.textContent = choosing ? 'Terminé' : 'Choisir';
+    const shown = plAll.filter(p => (choosing || !hidden.has(p.id)) && norm(p.snippet.title).includes(plQ));
+    const nh = plAll.filter(p => hidden.has(p.id)).length;
+    plTools.replaceChildren(...(plAll.length > 6 ? [search] : []),
+      ...(choosing ? [h('div', { class: 'ybtns' },
+        h('button', { class: 'btn secondary sm', type: 'button', onclick: () => { plAll.forEach(p => hidden.delete(p.id)); saveHidden(); drawPl(); } }, 'Tout afficher'),
+        h('button', { class: 'btn secondary sm', type: 'button', onclick: () => { plAll.forEach(p => hidden.add(p.id)); saveHidden(); drawPl(); } }, 'Tout masquer'))]
+        : (nh ? [h('div', { class: 'hint' }, `${nh} playlist${nh > 1 ? 's' : ''} masquée${nh > 1 ? 's' : ''}. Touchez « Choisir » pour les réafficher.`)] : [])));
+    lst.replaceChildren(...(shown.length ? shown.map(p => {
+      const on = !hidden.has(p.id);
+      const row = h('div', { class: 'plrow' + (choosing && !on ? ' off' : '') },
+        choosing ? h('span', { class: 'plchk' + (on ? ' on' : '') }, on ? icon(IC.check || IC.shield) : null) : null,
+        h('div', { class: 'pt', dir: 'auto' }, p.snippet.title), h('div', { class: 'pc' }, (p.contentDetails ? p.contentDetails.itemCount : '') + ' vidéos'));
+      row.onclick = () => { if (choosing) { on ? hidden.add(p.id) : hidden.delete(p.id); saveHidden(); drawPl(); } else pick(p.id, p.snippet.title); };
+      return row;
+    }) : [h('div', { class: 'hint' }, plAll.length ? 'Aucune playlist affichée. Touchez « Choisir » pour en afficher.' : 'Aucune playlist sur ce compte. Collez un lien ci-dessus.')]));
+  };
+  chooseBtn.addEventListener('click', () => { choosing = !choosing; drawPl(); });
   const go = () => { const pid = playlistIdOf(url.value); if (!pid) { msg.textContent = 'Lien de playlist non reconnu (il doit contenir « list= »).'; return; } pick(pid, ''); };
   url.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   if (!store.get('ytOK')) return wantAuth();
   show(h('p', { class: 'hint' }, 'Choisissez une de vos playlists, ou collez le lien d\'une playlist.'), url, msg,
     h('div', { class: 'prow' }, h('button', { class: 'btn secondary', type: 'button', onclick: closeSheet }, 'Annuler'), h('button', { class: 'btn', type: 'button', onclick: go }, 'Charger')),
-    h('label', {}, 'Mes playlists'), lst);
+    h('div', { class: 'plhead' }, h('label', {}, 'Mes playlists'), chooseBtn), plTools, lst);
   lst.replaceChildren(h('div', { class: 'hint' }, 'Chargement…'));
   (async () => {
     try {
@@ -1117,8 +1150,7 @@ function openPlaylistImport() {
         const j = await ytGet(`playlists?part=snippet,contentDetails&mine=true&maxResults=50${pt ? '&pageToken=' + pt : ''}`);
         all.push(...(j.items || [])); if (!(pt = j.nextPageToken)) break;
       }
-      lst.replaceChildren(...(all.length ? all.map(p => h('div', { class: 'plrow', onclick: () => pick(p.id, p.snippet.title) },
-        h('div', { class: 'pt', dir: 'auto' }, p.snippet.title), h('div', { class: 'pc' }, (p.contentDetails ? p.contentDetails.itemCount : '') + ' vidéos'))) : [h('div', { class: 'hint' }, 'Aucune playlist sur ce compte. Collez un lien ci-dessus.')]));
+      plAll = all; drawPl();
     } catch (e) { fail(e); }
   })();
 }
