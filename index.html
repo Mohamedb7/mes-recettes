@@ -909,7 +909,7 @@ function openVideoEdit(f) {
   const pic = h('input', { type: 'file', accept: 'image/*', class: 'hidden' });
   pic.addEventListener('change', async () => { const file = pic.files[0]; pic.value = ''; if (!file) return; newBlob = await shrink(file, 640); removed = false; paintPrev(); resetB.classList.remove('hidden'); });
   const resetB = h('button', { class: 'btn secondary sm' + ((oldTh || false) ? '' : ' hidden'), type: 'button', onclick: () => { newBlob = null; removed = true; resetB.classList.add('hidden'); paintPrev(); } }, 'Retirer');
-  const title = h('input', { type: 'text', class: 'fld', value: f.name.slice(0, f.name.length - ext.length), maxlength: '150', enterkeyhint: 'done' });
+  const title = h('input', { type: 'text', dir: 'auto', class: 'fld', value: f.name.slice(0, f.name.length - ext.length), maxlength: '150', enterkeyhint: 'done' });
   const tp = tagPicker(getTags(f));
   const saveB = h('button', { class: 'btn', type: 'button' }, 'Enregistrer');
   saveB.addEventListener('click', async () => {
@@ -970,7 +970,7 @@ function openYtImport() {
   const ta = h('textarea', { class: 'fld', placeholder: 'https://youtu.be/…\nMa tarte | https://youtu.be/…\n(un lien par ligne, avec ou sans titre)', spellcheck: 'false' });
   const list = h('div', { class: 'glist yilist' }), sum = h('div', { class: 'hint' });
   const tp = tagPicker([]);
-  const lab = h('input', { type: 'text', class: 'fld', placeholder: 'Ex : Sablé  →  Sablé_vidéo1, Sablé_vidéo2…', maxlength: '40', enterkeyhint: 'done' });
+  const lab = h('input', { type: 'text', dir: 'auto', class: 'fld', placeholder: 'Ex : Sablé  →  Sablé_vidéo1, Sablé_vidéo2…', maxlength: '40', enterkeyhint: 'done' });
   lab.addEventListener('input', () => reparse());
   const prefixOf = () => lab.value.trim().replace(/[\\/]/g, '-').replace(/[_\s]+$/, '');
   // Nom final : « Libellé_Titre » ; sans titre, « Libellé_vidéoN » (N = numéro dans cet envoi).
@@ -982,9 +982,10 @@ function openYtImport() {
     list.replaceChildren(...items.map(it => {
       const dup = h0.has(it.id); if (!titles.has(it.id)) titles.set(it.id, it.title);
       const n = dup ? 0 : ++seq;
-      const inp = h('input', { type: 'text', class: 'fld', value: titles.get(it.id), placeholder: 'Titre (facultatif)', disabled: dup ? '' : null });
-      const pv = h('div', { class: 'ypv' }, dup ? '' : '→ ' + (finalName(it, n) || 'Vidéo YouTube'));
-      inp.addEventListener('input', () => { titles.set(it.id, inp.value); pv.textContent = '→ ' + (finalName(it, n) || 'Vidéo YouTube'); });
+      const inp = h('input', { type: 'text', dir: 'auto', class: 'fld', value: titles.get(it.id), placeholder: 'Titre (facultatif)', disabled: dup ? '' : null });
+      const pvn = h('bdi', { dir: 'auto' }, dup ? '' : (finalName(it, n) || 'Vidéo YouTube'));
+      const pv = h('div', { class: 'ypv' }, h('span', { dir: 'ltr' }, '→ '), pvn);
+      inp.addEventListener('input', () => { titles.set(it.id, inp.value); pvn.textContent = finalName(it, n) || 'Vidéo YouTube'; });
       return h('div', { class: 'yirow' + (dup ? ' dup' : '') }, inp, h('span', { class: 'gs' }, dup ? 'déjà ajoutée' : it.id), dup ? null : pv);
     }));
     const n = items.filter(i => !h0.has(i.id)).length;
@@ -1219,7 +1220,7 @@ function card(f, onOpen) {
     thumb, isVidItem(f) ? h('span', { class: 'vplay' }, icon(IC.play)) : null, star,
     isVidItem(f) ? h('button', { class: 'cedit', type: 'button', 'aria-label': 'Modifier la vidéo', title: 'Modifier', onclick: e => { e.stopPropagation(); openVideoEdit(f); } }, icon(IC.edit)) : null,
     h('div', { class: 'meta' },
-      h('div', { class: 'name' }, f.name.replace(/\.(pdf|mp4|mov|m4v|url)$/i, '')), tagRow(f, 2, ''),
+      h('div', { class: 'name', dir: 'auto' }, f.name.replace(/\.(pdf|mp4|mov|m4v|url)$/i, '')), tagRow(f, 2, ''),
       h('div', { class: 'sub' }, [fmtSize(f.size), d].filter(Boolean).join(' · '), contentHits.has(f.id) && !norm(f.name).includes(norm(query).split(/\s+/)[0]) ? h('span', { class: 'badge' }, 'contenu') : null)));
 }
 function svgStar() {
@@ -1486,7 +1487,7 @@ function realCard(r) {
   thumbObs3.observe(cov);
   const del = h('button', { class: 'rdel', 'aria-label': 'Supprimer la réalisation', title: 'Supprimer', onclick: e => { e.stopPropagation(); delReal(r); } }, icon(IC.trash));
   return h('div', { class: 'rcard', role: 'button', onclick: () => openReal(r.id) }, cov, cnt, play, del,
-    h('div', { class: 'rover' }, tagRow(r, 2, 'onphoto'), h('div', { class: 'rtitle' }, r.name),
+    h('div', { class: 'rover' }, tagRow(r, 2, 'onphoto'), h('div', { class: 'rtitle', dir: 'auto' }, r.name),
       h('div', { class: 'rsub' }, fmtDate(i.date), i.rating ? ' · ' : '', i.rating ? starsEl(i.rating) : null)));
 }
 async function loadRealCover(el) {
@@ -1728,7 +1729,7 @@ function closeSheet() { $('sheet').classList.add('hidden'); $('sheet').replaceCh
 function openRealSheet(r) {
   const isNew = !r, i = r ? rinfo(r) : { date: todayStr(), rating: 0, recipe: '' };
   let rating = i.rating, pics = [];
-  const title = h('input', { type: 'text', class: 'fld', placeholder: 'Ex : Tajine d\'agneau aux pruneaux', value: r ? r.name : '' });
+  const title = h('input', { type: 'text', dir: 'auto', class: 'fld', placeholder: 'Ex : Tajine d\'agneau aux pruneaux', value: r ? r.name : '' });
   const date = h('input', { type: 'date', class: 'fld', value: i.date });
   const rate = h('div', { class: 'rate' });
   const paint = () => [...rate.children].forEach((b, k) => b.classList.toggle('on', k < rating));
