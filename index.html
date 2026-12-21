@@ -443,7 +443,9 @@ button:active{transform:scale(.94)}
 .vedbtn .btn{display:inline-flex;align-items:center;gap:7px}
 .vedbtn svg{width:16px;height:16px}
 .yilist{max-height:220px}
-.yirow{display:flex;align-items:center;gap:8px}
+.yirow{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+.yirow .fld{flex:1;min-width:0}
+.ypv{flex:0 0 100%;font-size:12px;color:var(--accent);font-weight:600;padding-left:4px;word-break:break-word}
 .yirow .fld{padding:8px 10px;font-size:14px}
 .yirow.dup{opacity:.5}
 .yirow .gs{font-size:10.5px;color:var(--muted);min-width:56px;text-align:right}
@@ -953,15 +955,22 @@ function openYtImport() {
   const ta = h('textarea', { class: 'fld', placeholder: 'https://youtu.be/…\nMa tarte | https://youtu.be/…\n(un lien par ligne, avec ou sans titre)', spellcheck: 'false' });
   const list = h('div', { class: 'glist yilist' }), sum = h('div', { class: 'hint' });
   const tp = tagPicker([]);
+  const lab = h('input', { type: 'text', class: 'fld', placeholder: 'Ex : Sablé  →  Sablé_vidéo1, Sablé_vidéo2…', maxlength: '40', enterkeyhint: 'done' });
+  lab.addEventListener('input', () => reparse());
+  const prefixOf = () => lab.value.trim().replace(/[\\/]/g, '-').replace(/[_\s]+$/, '');
+  // Nom final : « Libellé_Titre » ; sans titre, « Libellé_vidéoN » (N = numéro dans cet envoi).
+  const finalName = (it, n) => { const p = prefixOf(), t = (titles.get(it.id) || '').trim(); return p ? `${p}_${t || 'vidéo' + n}` : t; };
   const go = h('button', { class: 'btn', type: 'button', disabled: '' }, 'Ajouter');
   const have = () => new Set(files.filter(isYt).map(f => f.appProperties.yt));
   const reparse = () => {
-    const h0 = have(); items = parseYtText(ta.value);
+    const h0 = have(); items = parseYtText(ta.value); let seq = 0;
     list.replaceChildren(...items.map(it => {
       const dup = h0.has(it.id); if (!titles.has(it.id)) titles.set(it.id, it.title);
+      const n = dup ? 0 : ++seq;
       const inp = h('input', { type: 'text', class: 'fld', value: titles.get(it.id), placeholder: 'Titre (facultatif)', disabled: dup ? '' : null });
-      inp.addEventListener('input', () => titles.set(it.id, inp.value));
-      return h('div', { class: 'yirow' + (dup ? ' dup' : '') }, inp, h('span', { class: 'gs' }, dup ? 'déjà ajoutée' : it.id));
+      const pv = h('div', { class: 'ypv' }, dup ? '' : '→ ' + (finalName(it, n) || 'Vidéo YouTube'));
+      inp.addEventListener('input', () => { titles.set(it.id, inp.value); pv.textContent = '→ ' + (finalName(it, n) || 'Vidéo YouTube'); });
+      return h('div', { class: 'yirow' + (dup ? ' dup' : '') }, inp, h('span', { class: 'gs' }, dup ? 'déjà ajoutée' : it.id), dup ? null : pv);
     }));
     const n = items.filter(i => !h0.has(i.id)).length;
     sum.textContent = items.length ? `${items.length} lien${items.length > 1 ? 's' : ''} reconnu${items.length > 1 ? 's' : ''} · ${n} à ajouter` : 'Collez des liens ou choisissez un fichier.';
@@ -978,7 +987,7 @@ function openYtImport() {
       const vf = await findVidFolder(true);
       for (let i = 0; i < todo.length; i++) {
         const v = todo[i]; toast(`Ajout des vidéos… ${i + 1}/${todo.length}`, 0);
-        let t = (titles.get(v.id) || '').trim() || await ytTitleOnline(v.id) || `Vidéo YouTube ${v.id}`;
+        let t = finalName(v, i + 1) || await ytTitleOnline(v.id) || `Vidéo YouTube ${v.id}`;
         t = t.replace(/[\\/]/g, '-').slice(0, 150);
         try { await uploadFile(new Blob([`[InternetShortcut]\nURL=https://youtu.be/${v.id}\n`], { type: 'text/plain' }), vf, t + '.url', { yt: v.id, ...(tagVal ? { t: tagVal } : {}) }); ok++; }
         catch (e) { fail.push(t + ' : ' + e.message); }
@@ -991,7 +1000,7 @@ function openYtImport() {
   sh.replaceChildren(h('div', { class: 'panel' }, h('h3', {}, 'Exporter des vidéos YouTube'),
     h('p', { class: 'hint' }, 'Collez des liens YouTube (ou choisissez un PDF / fichier texte qui en contient). Ils sont rangés dans « Vidéo-recettes » avec le tag de votre choix. Aucune vidéo n\'est copiée.'),
     ta, h('button', { class: 'btn secondary sm', type: 'button', style: 'margin-top:8px', onclick: () => fin.click() }, icon(IC.folderup), 'Choisir un PDF / fichier texte'), fin,
-    sum, list, h('label', {}, 'Tags à appliquer'), tp.el,
+    sum, list, h('label', {}, 'Libellé devant chaque titre (facultatif)'), lab, h('label', {}, 'Tags à appliquer'), tp.el,
     h('div', { class: 'prow' }, h('button', { class: 'btn secondary', type: 'button', onclick: closeSheet }, 'Annuler'), go)));
   sh.classList.remove('hidden'); sh.onclick = e => { if (e.target === sh) closeSheet(); };
   reparse();
