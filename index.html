@@ -452,6 +452,10 @@ button:active{transform:scale(.94)}
 .yilist{max-height:220px}
 .yirow{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
 .yirow .fld{flex:1;min-width:0}
+.ybtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.plrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line,#eadfd0);border-radius:14px;background:#fff;margin-top:8px;cursor:pointer}
+.plrow .pt{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plrow .pc{color:var(--muted);font-size:12px}
 .ypv{flex:0 0 100%;font-size:12px;color:var(--accent);font-weight:600;padding-left:4px;word-break:break-word}
 .yirow .fld{padding:8px 10px;font-size:14px}
 .yirow.dup{opacity:.5}
@@ -586,6 +590,7 @@ const GOOGLE_CLIENT_ID = '1002108831758-e7uargsmqs4t6lc02vpn3ptfnsemqrhe.apps.go
 const FOLDER_NAME = 'pdf Cuisine';
 // Portée "drive" : nécessaire pour voir les fichiers déjà présents dans le dossier (pas seulement ceux créés par l'appli).
 const SCOPE = 'https://www.googleapis.com/auth/drive';
+const YT_SCOPE = 'https://www.googleapis.com/auth/youtube.readonly';
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 
@@ -724,14 +729,15 @@ function loadSavedToken() {
   if (s && s.exp > Date.now() + 60000) { token = s.t; tokenExp = s.exp; return true; }
   return false;
 }
-function goToGoogle(interactive, hint) {
+function goToGoogle(interactive, hint, extraScope) {
   const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
   localStorage.setItem('oauthState', state);
   const p = new URLSearchParams({
     client_id: clientId, redirect_uri: REDIRECT_URI, response_type: 'token',
-    scope: SCOPE, state, include_granted_scopes: 'true'
+    scope: extraScope ? SCOPE + ' ' + extraScope : SCOPE, state, include_granted_scopes: 'true'
   });
-  if (interactive) p.set('prompt', 'select_account consent');
+  if (extraScope) { if (hint) p.set('login_hint', hint); }
+  else if (interactive) p.set('prompt', 'select_account consent');
   else if (hint) { p.set('prompt', 'none'); p.set('login_hint', hint); localStorage.setItem('oauthSilent', '1'); }
   location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + p);
 }
@@ -743,10 +749,12 @@ function handleOAuthReturn() {
   history.replaceState(null, '', location.pathname);
   const state = localStorage.getItem('oauthState'); localStorage.removeItem('oauthState');
   const silent = localStorage.getItem('oauthSilent') === '1'; localStorage.removeItem('oauthSilent');
+  if (q.has('error')) localStorage.removeItem('ytPending');
   if (q.has('error')) return silent ? 'silent:' + q.get('error') : 'error:' + (q.get('error_description') || q.get('error'));
   if (!state || q.get('state') !== state) return 'error:état de sécurité invalide, réessayez';
   token = q.get('access_token'); tokenExp = Date.now() + (+q.get('expires_in') - 60) * 1000;
   store.set('tok', { t: token, exp: tokenExp }); store.set('signedIn', true);
+  if ((q.get('scope') || '').includes('youtube.readonly')) store.set('ytOK', true);
   return 'ok';
 }
 // Renouvellement automatique : Google ne donne que des jetons d'1 h (sans serveur, pas de jeton longue durée).
@@ -974,8 +982,8 @@ async function ytTitleOnline(id) {
   try { const c = new AbortController(); setTimeout(() => c.abort(), 3500); const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://youtu.be/' + id), { signal: c.signal }); if (r.ok) return cleanTitle((await r.json()).title || ''); } catch {}
   return '';
 }
-function openYtImport() {
-  let items = [], busy = false; const titles = new Map();
+function openYtImport(opts = {}) {
+  let items = [], busy = false, picked = []; const titles = new Map();
   const ta = h('textarea', { class: 'fld', placeholder: 'https://youtu.be/…\nMa tarte | https://youtu.be/…\n(un lien par ligne, avec ou sans titre)', spellcheck: 'false' });
   const list = h('div', { class: 'glist yilist' }), sum = h('div', { class: 'hint' });
   const tp = tagPicker([]);
@@ -998,14 +1006,15 @@ function openYtImport() {
       return h('div', { class: 'yirow' + (dup ? ' dup' : '') }, inp, h('span', { class: 'gs' }, dup ? 'déjà ajoutée' : it.id), dup ? null : pv);
     }));
     const n = items.filter(i => !h0.has(i.id)).length;
-    sum.textContent = items.length ? `${items.length} lien${items.length > 1 ? 's' : ''} reconnu${items.length > 1 ? 's' : ''} · ${n} à ajouter` : 'Collez des liens ou choisissez un fichier.';
-    go.disabled = !n || busy; go.textContent = n ? `Ajouter ${n} vidéo${n > 1 ? 's' : ''}` : 'Ajouter';
+    const tot = n + picked.length;
+    sum.textContent = (items.length ? `${items.length} lien${items.length > 1 ? 's' : ''} reconnu${items.length > 1 ? 's' : ''} · ${n} à ajouter` : (opts.files ? 'Collez des liens YouTube et/ou choisissez des fichiers vidéo.' : 'Collez des liens ou choisissez un fichier.')) + (picked.length ? ` · ${picked.length} fichier${picked.length > 1 ? 's' : ''} vidéo` : '');
+    go.disabled = !tot || busy; go.textContent = tot ? `Ajouter ${tot} vidéo${tot > 1 ? 's' : ''}` : 'Ajouter';
   };
   ta.addEventListener('input', reparse);
   const fin = h('input', { type: 'file', accept: '.pdf,.txt,.csv,application/pdf,text/plain', class: 'hidden' });
   fin.addEventListener('change', async () => { const fl = fin.files[0]; fin.value = ''; if (!fl) return; try { toast('Lecture du fichier…', 0); ta.value = (ta.value ? ta.value + '\n' : '') + await textFromFile(fl); $('toast').classList.add('hidden'); reparse(); } catch (e) { toast('Échec : ' + e.message, 4000); } });
   go.addEventListener('click', async () => {
-    const h0 = have(), todo = items.filter(i => !h0.has(i.id)); if (!todo.length || busy) return;
+    const h0 = have(), todo = items.filter(i => !h0.has(i.id)); if ((!todo.length && !picked.length) || busy) return;
     busy = true; go.disabled = true; const tags = tp.get(), tagVal = tags.join('|');
     let ok = 0; const fail = [];
     try {
@@ -1017,18 +1026,101 @@ function openYtImport() {
         try { await uploadFile(new Blob([`[InternetShortcut]\nURL=https://youtu.be/${v.id}\n`], { type: 'text/plain' }), vf, t + '.url', { yt: v.id, ...(tagVal ? { t: tagVal } : {}) }); ok++; }
         catch (e) { fail.push(t + ' : ' + e.message); }
       }
+      const pf = prefixOf();
+      for (let i = 0; i < picked.length; i++) {
+        const f = picked[i], nm = (pf ? pf + '_' : '') + f.name;
+        toast(`Envoi ${i + 1}/${picked.length} : ${f.name}…`, 0);
+        try { await uploadFile(f, vf, nm, tagVal ? { t: tagVal } : null, p => toast(`Envoi ${i + 1}/${picked.length} : ${p} %`, 0)); ok++; }
+        catch (e) { fail.push(f.name + ' : ' + e.message); }
+      }
     } catch (e) { toast('Échec : ' + e.message, 5000); busy = false; reparse(); return; }
     busy = false; closeSheet(); await loadFiles();
     toast(fail.length ? `${ok} ajoutée${ok > 1 ? 's' : ''}, ${fail.length} en échec` : `${ok} vidéo${ok > 1 ? 's' : ''} ajoutée${ok > 1 ? 's' : ''}`, 4500);
   });
   const sh = $('sheet');
-  sh.replaceChildren(h('div', { class: 'panel' }, h('h3', {}, 'Exporter des vidéos YouTube'),
-    h('p', { class: 'hint' }, 'Collez des liens YouTube (ou choisissez un PDF / fichier texte qui en contient). Ils sont rangés dans « Vidéo-recettes » avec le tag de votre choix. Aucune vidéo n\'est copiée.'),
-    ta, h('button', { class: 'btn secondary sm', type: 'button', style: 'margin-top:8px', onclick: () => fin.click() }, icon(IC.folderup), 'Choisir un PDF / fichier texte'), fin,
+  const vin = h('input', { type: 'file', accept: 'video/*,.mp4,.mov,.m4v,.webm', multiple: '', class: 'hidden' });
+  vin.addEventListener('change', () => { picked = [...picked, ...vin.files]; vin.value = ''; reparse(); });
+  const extra = h('div', { class: 'ybtns' },
+    h('button', { class: 'btn secondary sm', type: 'button', onclick: () => fin.click() }, icon(IC.folderup), 'Liens depuis un PDF / texte'), fin,
+    opts.files ? h('button', { class: 'btn secondary sm', type: 'button', onclick: () => vin.click() }, icon(IC.video || IC.play), 'Fichiers vidéo') : null, opts.files ? vin : null,
+    h('button', { class: 'btn secondary sm', type: 'button', onclick: () => { closeSheet(); openPlaylistImport(); } }, icon(IC.play), 'Playlist YouTube'));
+  sh.replaceChildren(h('div', { class: 'panel' }, h('h3', {}, opts.files ? 'Ajouter des vidéos' : 'Exporter des vidéos YouTube'),
+    h('p', { class: 'hint' }, opts.files ? 'Collez un ou plusieurs liens YouTube, ou choisissez des fichiers vidéo : ils sont rangés dans « Vidéo-recettes » avec les tags choisis. Un lien YouTube ne copie pas la vidéo.' : 'Collez des liens YouTube (ou choisissez un PDF / fichier texte qui en contient). Ils sont rangés dans « Vidéo-recettes » avec le tag de votre choix. Aucune vidéo n\'est copiée.'),
+    ta, extra,
     sum, list, h('label', {}, 'Libellé devant chaque titre (facultatif)'), lab, h('label', {}, 'Tags à appliquer'), tp.el,
     h('div', { class: 'prow' }, h('button', { class: 'btn secondary', type: 'button', onclick: closeSheet }, 'Annuler'), go)));
   sh.classList.remove('hidden'); sh.onclick = e => { if (e.target === sh) closeSheet(); };
+  if (opts.text) ta.value = opts.text;
   reparse();
+}
+
+/* ===================== Playlist YouTube (API YouTube Data v3, lecture seule) ===================== */
+const YT_API = 'https://www.googleapis.com/youtube/v3/';
+const ytGet = async path => (await api(YT_API + path)).json();
+const playlistIdOf = t => { t = (t || '').trim(); const m = t.match(/[?&]list=([\w-]+)/); return m ? m[1] : (/^(PL|UU|FL|OL|LL)[\w-]{10,}$/.test(t) ? t : ''); };
+function ytAuthError(e) {
+  const m = (e && e.message) || '';
+  if (/scope|insufficient|permission/i.test(m)) { store.del('ytOK'); return 'auth'; }
+  if (/has not been used|disabled|accessNotConfigured|not enabled/i.test(m)) return 'api';
+  return '';
+}
+async function loadPlaylistVideos(pid, onPage) {
+  const out = []; let pt = '';
+  for (let k = 0; k < 40; k++) {
+    const j = await ytGet(`playlistItems?part=snippet,contentDetails&maxResults=50&playlistId=${encodeURIComponent(pid)}${pt ? '&pageToken=' + pt : ''}`);
+    for (const it of j.items || []) {
+      const id = (it.contentDetails && it.contentDetails.videoId) || (it.snippet && it.snippet.resourceId && it.snippet.resourceId.videoId); if (!id) continue;
+      let t = (it.snippet && it.snippet.title) || ''; if (/^(private|deleted) video$/i.test(t)) t = '';
+      out.push({ id, title: t });
+    }
+    onPage && onPage(out.length);
+    if (!(pt = j.nextPageToken)) break;
+  }
+  return out;
+}
+function openPlaylistImport() {
+  const sh = $('sheet'), msg = h('div', { class: 'hint' }), lst = h('div', { class: 'plist' });
+  const url = h('input', { type: 'text', class: 'fld', placeholder: 'Lien de la playlist (youtube.com/playlist?list=…)', spellcheck: 'false', enterkeyhint: 'go' });
+  const panel = h('div', { class: 'panel' });
+  const show = (...kids) => { panel.replaceChildren(h('h3', {}, 'Importer une playlist YouTube'), ...kids); };
+  sh.replaceChildren(panel); sh.classList.remove('hidden'); sh.onclick = e => { if (e.target === sh) closeSheet(); };
+  const wantAuth = () => show(
+    h('p', { class: 'hint' }, 'Pour lire vos playlists, autorisez une seule fois l\'accès en lecture seule à votre compte YouTube. L\'appli ne peut rien modifier ni publier, et ne copie aucune vidéo : elle range seulement les liens dans « Vidéo-recettes ».'),
+    h('div', { class: 'prow' }, h('button', { class: 'btn secondary', type: 'button', onclick: closeSheet }, 'Annuler'),
+      h('button', { class: 'btn', type: 'button', onclick: () => { store.set('ytPending', true); goToGoogle(false, store.get('hint'), YT_SCOPE); } }, 'Autoriser YouTube')));
+  const fail = e => {
+    const k = ytAuthError(e);
+    if (k === 'auth') return wantAuth();
+    show(h('p', { class: 'hint' }, k === 'api' ? 'L\'API « YouTube Data API v3 » n\'est pas activée dans le projet Google Cloud de l\'appli. Il faut l\'activer une fois (Bibliothèque d\'API), puis réessayer.' : 'Échec : ' + ((e && e.message) || 'erreur')),
+      h('div', { class: 'prow' }, h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Fermer')));
+  };
+  const pick = async (pid, title) => {
+    show(h('div', { class: 'empty' }, bakeBlock('Lecture de la playlist', 90)), h('div', { class: 'hint', id: 'plcount' }, ''));
+    try {
+      const vids = await loadPlaylistVideos(pid, n => { const c = $('plcount'); if (c) c.textContent = n + ' vidéos trouvées…'; });
+      if (!vids.length) { show(h('p', { class: 'hint' }, 'Cette playlist est vide ou inaccessible.'), h('div', { class: 'prow' }, h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Fermer'))); return; }
+      closeSheet(); openYtImport({ files: false, text: vids.map(v => (v.title ? v.title + ' | ' : '') + 'https://youtu.be/' + v.id).join('\n') });
+      toast(`${vids.length} vidéos lues dans « ${title || 'la playlist'} »`, 3500);
+    } catch (e) { fail(e); }
+  };
+  const go = () => { const pid = playlistIdOf(url.value); if (!pid) { msg.textContent = 'Lien de playlist non reconnu (il doit contenir « list= »).'; return; } pick(pid, ''); };
+  url.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  if (!store.get('ytOK')) return wantAuth();
+  show(h('p', { class: 'hint' }, 'Choisissez une de vos playlists, ou collez le lien d\'une playlist.'), url, msg,
+    h('div', { class: 'prow' }, h('button', { class: 'btn secondary', type: 'button', onclick: closeSheet }, 'Annuler'), h('button', { class: 'btn', type: 'button', onclick: go }, 'Charger')),
+    h('label', {}, 'Mes playlists'), lst);
+  lst.replaceChildren(h('div', { class: 'hint' }, 'Chargement…'));
+  (async () => {
+    try {
+      const all = []; let pt = '';
+      for (let k = 0; k < 10; k++) {
+        const j = await ytGet(`playlists?part=snippet,contentDetails&mine=true&maxResults=50${pt ? '&pageToken=' + pt : ''}`);
+        all.push(...(j.items || [])); if (!(pt = j.nextPageToken)) break;
+      }
+      lst.replaceChildren(...(all.length ? all.map(p => h('div', { class: 'plrow', onclick: () => pick(p.id, p.snippet.title) },
+        h('div', { class: 'pt', dir: 'auto' }, p.snippet.title), h('div', { class: 'pc' }, (p.contentDetails ? p.contentDetails.itemCount : '') + ' vidéos'))) : [h('div', { class: 'hint' }, 'Aucune playlist sur ce compte. Collez un lien ci-dessus.')]));
+    } catch (e) { fail(e); }
+  })();
 }
 $('ytBtn').addEventListener('click', openYtImport);
 
@@ -1268,7 +1360,7 @@ $('sort').addEventListener('change', e => { sortBy = e.target.value; store.set('
 document.querySelectorAll('.js-refresh').forEach(b => b.addEventListener('click', async () => { toast('Actualisation…', 1000); await loadFiles(); photosCache.clear(); if (realsLoaded) await loadReals(); }));
 
 /* ===================== Upload ===================== */
-$('fab').addEventListener('click', () => section === 'real' ? openRealSheet(null) : $('file').click());
+$('fab').addEventListener('click', () => section === 'real' ? openRealSheet(null) : sub === 'videos' ? openYtImport({ files: true }) : $('file').click());
 $('file').addEventListener('change', async e => {
   const picked = [...e.target.files]; e.target.value = '';
   let ok = 0;
@@ -2216,7 +2308,10 @@ async function enterApp() {
   try { await ensureFolder(); await loadFiles(); } catch (e) {
     if ($('app').classList.contains('hidden')) return;
     $('list').replaceChildren(h('div', { class: 'empty' }, 'Erreur : ' + e.message));
+    return;
   }
+  // Retour de Google après l'autorisation YouTube : on rouvre directement le choix de la playlist.
+  if (store.get('ytPending')) { store.del('ytPending'); const b = document.querySelector('[data-sub="videos"]'); if (b && sub !== 'videos') b.click(); openPlaylistImport(); }
 }
 function startSignIn() {
   $('loginErr').textContent = '';
