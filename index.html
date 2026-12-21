@@ -412,9 +412,9 @@ button:active{transform:scale(.94)}
 .empty .bkwrap{padding:26px 0}
 #loading .bkwrap{font-size:15px}
 
-.habrow{margin-top:8px}
-.habrow .btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;height:44px;font-size:14px}
-.habrow .btn svg{width:18px;height:18px}
+.habrow{margin-top:8px;display:flex;gap:8px}
+.habrow .btn{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;height:44px;font-size:12.5px;padding:0 8px;line-height:1.15}
+.habrow .btn svg{width:16px;height:16px;flex:0 0 auto}
 .habrow .btn.done{opacity:.6}
 #ytview{position:fixed;inset:0;z-index:25;background:var(--bg);display:flex;flex-direction:column;animation:slide .3s cubic-bezier(.2,.7,.2,1);overflow-y:auto}
 .ythead{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:#14100c;color:#fff}
@@ -432,6 +432,21 @@ button:active{transform:scale(.94)}
 .ytph .num{font:800 44px/1 ui-serif,"New York",Georgia,serif;letter-spacing:-1px;text-shadow:0 2px 10px rgba(0,0,0,.25)}
 .ytph svg{width:26px;height:26px;opacity:.75;stroke-width:1.6}
 .thumb{position:relative}
+
+.cedit{position:absolute;top:5px;left:5px;z-index:3;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(20,15,10,.5);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.cedit svg{width:15px;height:15px}
+.vedrow{display:flex;gap:14px;align-items:flex-start;margin:6px 0 4px}
+.vedprev{position:relative;flex:0 0 96px;height:128px;border-radius:14px;overflow:hidden;background:var(--line);display:grid;place-items:center}
+.vedprev img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vedprev .ytph .num{font-size:34px}
+.vedbtn{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}
+.vedbtn .btn{display:inline-flex;align-items:center;gap:7px}
+.vedbtn svg{width:16px;height:16px}
+.yilist{max-height:220px}
+.yirow{display:flex;align-items:center;gap:8px}
+.yirow .fld{padding:8px 10px;font-size:14px}
+.yirow.dup{opacity:.5}
+.yirow .gs{font-size:10.5px;color:var(--muted);min-width:56px;text-align:right}
 </style>
 </head>
 <body>
@@ -473,7 +488,7 @@ button:active{transform:scale(.94)}
         <button data-sub="videos" id="subVids"><span data-i="clapper"></span><span class="lbl">Vidéos</span><span class="cnt" id="cVids"></span></button>
         <button class="favt" id="favToggle" aria-label="Afficher seulement les favoris" aria-pressed="false"><span data-i="star"></span><span class="lbl" id="favLbl">Favoris</span></button>
       </div>
-      <div class="habrow hidden" id="habRow"><button class="btn secondary" id="habBtn" type="button"><span data-i="download"></span><span class="lbl">Exporter vidéo Habiba</span></button></div>
+      <div class="habrow hidden" id="habRow"><button class="btn secondary" id="habBtn" type="button"><span data-i="download"></span><span class="lbl">Exporter vidéo Habiba</span></button><button class="btn secondary" id="ytBtn" type="button"><span data-i="download"></span><span class="lbl">Exporter vidéo YouTube</span></button></div>
       <div class="seg hidden" id="seg">
         <button class="on" data-v="all" id="tabAll"><span data-i="book"></span><span class="lbl">Toutes</span></button>
         <button data-v="fav" id="tabFav"><span data-i="star"></span><span class="lbl">Favoris</span></button>
@@ -796,15 +811,20 @@ const VIDREC = 'Vidéo-recettes';
 let vidFolderId = null;
 const isYt = f => !!(f.appProperties && f.appProperties.yt);
 const isVidItem = f => isVid(f) || isYt(f);
+async function childFolder(parent, name, create) {
+  const q = `'${parent}' in parents and name='${esc(name)}' and mimeType='${FOLDER_MIME}' and trashed=false`;
+  const r = await (await api(`${API}/files?q=${encodeURIComponent(q)}&fields=files(id)&pageSize=1`)).json();
+  if (r.files && r.files[0]) return r.files[0].id;
+  if (!create) return null;
+  return (await (await api(`${API}/files?fields=id`, { method: 'POST', headers: JSONH, body: JSON.stringify({ name, mimeType: FOLDER_MIME, parents: [parent] }) })).json()).id;
+}
 async function findVidFolder(create) {
   if (vidFolderId) return vidFolderId;
-  const q = `'${folderId}' in parents and name='${esc(VIDREC)}' and mimeType='${FOLDER_MIME}' and trashed=false`;
-  const r = await (await api(`${API}/files?q=${encodeURIComponent(q)}&fields=files(id)&pageSize=1`)).json();
-  if (r.files && r.files[0]) return (vidFolderId = r.files[0].id);
-  if (!create) return null;
-  const m = await (await api(`${API}/files?fields=id`, { method: 'POST', headers: JSONH, body: JSON.stringify({ name: VIDREC, mimeType: FOLDER_MIME, parents: [folderId] }) })).json();
-  return (vidFolderId = m.id);
+  return (vidFolderId = await childFolder(folderId, VIDREC, create));
 }
+let thFolderId = null;
+const THUMBS = 'Miniatures';
+async function thumbsFolder() { if (thFolderId) return thFolderId; return (thFolderId = await childFolder(await findVidFolder(true), THUMBS, true)); }
 const HABIBA_TAG = 'Habiba';
 const HABIBA = [
  ['U6VsUYS8aEc', 'Pastilla saumon crumble salé'], ['VckAtVft2DI', 'Pastilla poulet crevette'], ['mWRB-dcD-Eg', 'Pastilla viande hachée champignons'],
@@ -826,7 +846,7 @@ const habMissing = () => { const have = new Set(files.filter(isYt).map(f => f.ap
 function updateHabBtn() {
   const n = habMissing().length, b = $('habBtn'); if (!b) return;
   $('habRow').classList.toggle('hidden', sub !== 'videos');
-  b.querySelector('.lbl').textContent = n ? `Exporter vidéo Habiba · ${n} à ajouter` : 'Vidéos Habiba : tout est ajouté';
+  b.querySelector('.lbl').textContent = n ? `Exporter vidéo Habiba · ${n}` : 'Vidéo Habiba ✓';
   b.disabled = !n; b.classList.toggle('done', !n);
 }
 async function importHabiba() {
@@ -844,6 +864,140 @@ async function importHabiba() {
   await loadFiles();
   toast(fail.length ? `${ok} ajoutée${ok > 1 ? 's' : ''}, ${fail.length} en échec : relancez le bouton` : `${ok} vidéo${ok > 1 ? 's' : ''} ajoutée${ok > 1 ? 's' : ''}`, 4500);
 }
+
+/* ---------- Miniature personnalisée, titre et tags d'une vidéo ---------- */
+// La miniature choisie est un petit JPEG rangé dans « Vidéo-recettes / Miniatures » ; son identifiant est dans appProperties.th.
+async function customThumb(thId) {
+  const k = 'th:' + thId; let b = await idbGet(k);
+  if (!b) { await thumbSlot(); try { b = await (await api(`${API}/files/${thId}?alt=media`)).blob(); idbPut(k, b); } finally { thumbFree(); } }
+  return b;
+}
+async function applyCustomThumb(el, thId) {
+  try { const b = await customThumb(thId); const im = new Image(); im.alt = ''; im.src = URL.createObjectURL(b); el.replaceChildren(im); } catch {}
+}
+const trashFile = id => api(`${API}/files/${id}?fields=id`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ trashed: true }) }).catch(() => {});
+function openVideoEdit(f) {
+  const ext = (f.name.match(/\.[A-Za-z0-9]{2,4}$/) || [''])[0];
+  const oldTh = f.appProperties && f.appProperties.th;
+  let newBlob = null, removed = false;
+  const prev = h('div', { class: 'vedprev' });
+  const paintPrev = async () => {
+    prev.replaceChildren();
+    if (newBlob) { const im = new Image(); im.src = URL.createObjectURL(newBlob); prev.append(im); return; }
+    if (oldTh && !removed) { prev.append(h('div', { class: 'spin' })); applyCustomThumb(prev, oldTh); return; }
+    if (isYt(f)) { prev.append(ytPlaceholder(f)); const im = new Image(); im.onload = () => { if (im.naturalWidth > 130 && !newBlob) prev.replaceChildren(im); }; im.src = `https://i.ytimg.com/vi/${encodeURIComponent(f.appProperties.yt)}/hqdefault.jpg`; return; }
+    prev.append(h('div', { class: 'hint' }, 'Miniature automatique'));
+  };
+  paintPrev();
+  const pic = h('input', { type: 'file', accept: 'image/*', class: 'hidden' });
+  pic.addEventListener('change', async () => { const file = pic.files[0]; pic.value = ''; if (!file) return; newBlob = await shrink(file, 640); removed = false; paintPrev(); resetB.classList.remove('hidden'); });
+  const resetB = h('button', { class: 'btn secondary sm' + ((oldTh || false) ? '' : ' hidden'), type: 'button', onclick: () => { newBlob = null; removed = true; resetB.classList.add('hidden'); paintPrev(); } }, 'Retirer');
+  const title = h('input', { type: 'text', class: 'fld', value: f.name.slice(0, f.name.length - ext.length), maxlength: '150', enterkeyhint: 'done' });
+  const tp = tagPicker(getTags(f));
+  const saveB = h('button', { class: 'btn', type: 'button' }, 'Enregistrer');
+  saveB.addEventListener('click', async () => {
+    const t = title.value.trim().replace(/[\\/]/g, '-'); if (!t) { toast('Le titre ne peut pas être vide', 2500); return; }
+    saveB.disabled = true; saveB.textContent = 'Enregistrement…';
+    try {
+      const props = { t: tp.get().join('|') || null };
+      if (newBlob) { const id = await uploadFile(newBlob, await thumbsFolder(), `${f.id}.jpg`, null); props.th = id; if (oldTh) trashFile(oldTh); }
+      else if (removed && oldTh) { props.th = null; trashFile(oldTh); }
+      const upd = await (await api(`${API}/files/${f.id}?fields=${FIELDS}`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ name: t + ext, appProperties: props }) })).json();
+      const lv = f.lv; Object.assign(f, upd); f.lv = lv; blobCache.delete(f.id);
+      closeSheet(); render(); toast('Vidéo mise à jour');
+    } catch (e) { saveB.disabled = false; saveB.textContent = 'Enregistrer'; toast('Échec : ' + e.message, 5000); }
+  });
+  const sh = $('sheet');
+  sh.replaceChildren(h('div', { class: 'panel' }, h('h3', {}, 'Modifier la vidéo'),
+    h('label', {}, 'Miniature'), h('div', { class: 'vedrow' }, prev, h('div', { class: 'vedbtn' }, h('button', { class: 'btn secondary sm', type: 'button', onclick: () => pic.click() }, icon(IC.camera), 'Choisir une image'), resetB, h('div', { class: 'hint' }, 'Photo de votre réalisation, capture…'))), pic,
+    h('label', {}, 'Titre'), title, h('label', {}, 'Tags'), tp.el,
+    h('div', { class: 'prow' }, h('button', { class: 'btn secondary', type: 'button', onclick: closeSheet }, 'Annuler'), saveB)));
+  sh.classList.remove('hidden'); sh.onclick = e => { if (e.target === sh) closeSheet(); };
+}
+
+/* ---------- Exporter des vidéos YouTube (liens) avec le tag de son choix ---------- */
+const YT_RE = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^\s&]*&)?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/;
+const cleanTitle = t => t.replace(/https?:\/\/\S+/g, ' ').replace(/[^\p{Script=Latin}\p{N}\s\-'’.,()&+·!?:]/gu, ' ').replace(/\s+/g, ' ').replace(/^[\s\-–—:|·]+|[\s\-–—:|·]+$/g, '').trim();
+function parseYtText(text) {
+  const out = [], seen = new Set(); let prev = '';
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim(); if (!line) continue;
+    const m = line.match(YT_RE);
+    if (!m) { prev = cleanTitle(line) || prev; continue; }
+    if (seen.has(m[1])) continue; seen.add(m[1]);
+    let title = '';
+    const pipe = line.split('|'); if (pipe.length > 1 && !YT_RE.test(pipe[0])) title = cleanTitle(pipe[0]);
+    if (!title) title = cleanTitle(line.replace(/(?:https?:\/\/)?(?:www\.|m\.)?(?:youtu\.be|youtube\.com)\S*/g, ' '));
+    if (!title) title = prev;
+    out.push({ id: m[1], title }); prev = '';
+  }
+  return out;
+}
+async function textFromFile(file) {
+  if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return file.text();
+  if (!window.pdfjsLib) throw new Error('lecteur PDF non chargé (vérifiez la connexion internet)');
+  const doc = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise; let all = '';
+  for (let p = 1; p <= doc.numPages; p++) {
+    const tc = await (await doc.getPage(p)).getTextContent(), rows = new Map();
+    tc.items.forEach(it => { const y = Math.round(it.transform[5] / 3); (rows.get(y) || rows.set(y, []).get(y)).push(it); });
+    [...rows.entries()].sort((a, b) => b[0] - a[0]).forEach(([, its]) => { all += its.sort((a, b) => a.transform[4] - b.transform[4]).map(i => i.str).join(' ') + '\n'; });
+  }
+  return all;
+}
+async function ytTitleOnline(id) {
+  try { const c = new AbortController(); setTimeout(() => c.abort(), 3500); const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://youtu.be/' + id), { signal: c.signal }); if (r.ok) return cleanTitle((await r.json()).title || ''); } catch {}
+  return '';
+}
+function openYtImport() {
+  let items = [], busy = false; const titles = new Map();
+  const ta = h('textarea', { class: 'fld', placeholder: 'https://youtu.be/…\nMa tarte | https://youtu.be/…\n(un lien par ligne, avec ou sans titre)', spellcheck: 'false' });
+  const list = h('div', { class: 'glist yilist' }), sum = h('div', { class: 'hint' });
+  const tp = tagPicker([]);
+  const go = h('button', { class: 'btn', type: 'button', disabled: '' }, 'Ajouter');
+  const have = () => new Set(files.filter(isYt).map(f => f.appProperties.yt));
+  const reparse = () => {
+    const h0 = have(); items = parseYtText(ta.value);
+    list.replaceChildren(...items.map(it => {
+      const dup = h0.has(it.id); if (!titles.has(it.id)) titles.set(it.id, it.title);
+      const inp = h('input', { type: 'text', class: 'fld', value: titles.get(it.id), placeholder: 'Titre (facultatif)', disabled: dup ? '' : null });
+      inp.addEventListener('input', () => titles.set(it.id, inp.value));
+      return h('div', { class: 'yirow' + (dup ? ' dup' : '') }, inp, h('span', { class: 'gs' }, dup ? 'déjà ajoutée' : it.id));
+    }));
+    const n = items.filter(i => !h0.has(i.id)).length;
+    sum.textContent = items.length ? `${items.length} lien${items.length > 1 ? 's' : ''} reconnu${items.length > 1 ? 's' : ''} · ${n} à ajouter` : 'Collez des liens ou choisissez un fichier.';
+    go.disabled = !n || busy; go.textContent = n ? `Ajouter ${n} vidéo${n > 1 ? 's' : ''}` : 'Ajouter';
+  };
+  ta.addEventListener('input', reparse);
+  const fin = h('input', { type: 'file', accept: '.pdf,.txt,.csv,application/pdf,text/plain', class: 'hidden' });
+  fin.addEventListener('change', async () => { const fl = fin.files[0]; fin.value = ''; if (!fl) return; try { toast('Lecture du fichier…', 0); ta.value = (ta.value ? ta.value + '\n' : '') + await textFromFile(fl); $('toast').classList.add('hidden'); reparse(); } catch (e) { toast('Échec : ' + e.message, 4000); } });
+  go.addEventListener('click', async () => {
+    const h0 = have(), todo = items.filter(i => !h0.has(i.id)); if (!todo.length || busy) return;
+    busy = true; go.disabled = true; const tags = tp.get(), tagVal = tags.join('|');
+    let ok = 0; const fail = [];
+    try {
+      const vf = await findVidFolder(true);
+      for (let i = 0; i < todo.length; i++) {
+        const v = todo[i]; toast(`Ajout des vidéos… ${i + 1}/${todo.length}`, 0);
+        let t = (titles.get(v.id) || '').trim() || await ytTitleOnline(v.id) || `Vidéo YouTube ${v.id}`;
+        t = t.replace(/[\\/]/g, '-').slice(0, 150);
+        try { await uploadFile(new Blob([`[InternetShortcut]\nURL=https://youtu.be/${v.id}\n`], { type: 'text/plain' }), vf, t + '.url', { yt: v.id, ...(tagVal ? { t: tagVal } : {}) }); ok++; }
+        catch (e) { fail.push(t + ' : ' + e.message); }
+      }
+    } catch (e) { toast('Échec : ' + e.message, 5000); busy = false; reparse(); return; }
+    busy = false; closeSheet(); await loadFiles();
+    toast(fail.length ? `${ok} ajoutée${ok > 1 ? 's' : ''}, ${fail.length} en échec` : `${ok} vidéo${ok > 1 ? 's' : ''} ajoutée${ok > 1 ? 's' : ''}`, 4500);
+  });
+  const sh = $('sheet');
+  sh.replaceChildren(h('div', { class: 'panel' }, h('h3', {}, 'Exporter des vidéos YouTube'),
+    h('p', { class: 'hint' }, 'Collez des liens YouTube (ou choisissez un PDF / fichier texte qui en contient). Ils sont rangés dans « Vidéo-recettes » avec le tag de votre choix. Aucune vidéo n\'est copiée.'),
+    ta, h('button', { class: 'btn secondary sm', type: 'button', style: 'margin-top:8px', onclick: () => fin.click() }, icon(IC.folderup), 'Choisir un PDF / fichier texte'), fin,
+    sum, list, h('label', {}, 'Tags à appliquer'), tp.el,
+    h('div', { class: 'prow' }, h('button', { class: 'btn secondary', type: 'button', onclick: closeSheet }, 'Annuler'), go)));
+  sh.classList.remove('hidden'); sh.onclick = e => { if (e.target === sh) closeSheet(); };
+  reparse();
+}
+$('ytBtn').addEventListener('click', openYtImport);
+
 let ytEl = null;
 function openYt(f) {
   const id = f.appProperties.yt;
@@ -1026,7 +1180,9 @@ const thumbObs = mkObs($('main')), thumbObs2 = mkObs($('rdetail'));
 function card(f, onOpen) {
   const thumb = h('div', { class: 'thumb' }, ext(f));
   thumb.dataset.id = f.id; thumb._f = f;
-  if (isYt(f)) {
+  const th = f.appProperties && f.appProperties.th;
+  if (th && isVidItem(f)) { if (isYt(f)) thumb.replaceChildren(ytPlaceholder(f)); applyCustomThumb(thumb, th); }
+  else if (isYt(f)) {
     // Vignette YouTube si elle existe (vidéo publique/non répertoriée). Les vidéos privées n'en ont pas : Google renvoie alors une petite image grise (120 px), qu'on ignore.
     thumb.replaceChildren(ytPlaceholder(f));
     const im = new Image(); im.alt = ''; im.onload = () => { if (im.naturalWidth > 130) thumb.replaceChildren(im); };
@@ -1037,6 +1193,7 @@ function card(f, onOpen) {
   const d = new Date(f.modifiedTime).toLocaleDateString('fr-FR');
   return h('div', { class: 'card' + (isVidItem(f) ? ' vcard' : ''), role: 'button', onclick: () => onOpen ? onOpen() : openFile(f) },
     thumb, isVidItem(f) ? h('span', { class: 'vplay' }, icon(IC.play)) : null, star,
+    isVidItem(f) ? h('button', { class: 'cedit', type: 'button', 'aria-label': 'Modifier la vidéo', title: 'Modifier', onclick: e => { e.stopPropagation(); openVideoEdit(f); } }, icon(IC.edit)) : null,
     h('div', { class: 'meta' },
       h('div', { class: 'name' }, f.name.replace(/\.(pdf|mp4|mov|m4v|url)$/i, '')), tagRow(f, 2, ''),
       h('div', { class: 'sub' }, [fmtSize(f.size), d].filter(Boolean).join(' · '), contentHits.has(f.id) && !norm(f.name).includes(norm(query).split(/\s+/)[0]) ? h('span', { class: 'badge' }, 'contenu') : null)));
