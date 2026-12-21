@@ -427,6 +427,11 @@ button:active{transform:scale(.94)}
 .ytbody .btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
 .ytbody .btn svg{width:18px;height:18px}
 .danger-t{color:#e03131!important}
+
+.ytph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:16%;box-sizing:border-box;color:rgba(255,255,255,.92)}
+.ytph .num{font:800 44px/1 ui-serif,"New York",Georgia,serif;letter-spacing:-1px;text-shadow:0 2px 10px rgba(0,0,0,.25)}
+.ytph svg{width:26px;height:26px;opacity:.75;stroke-width:1.6}
+.thumb{position:relative}
 </style>
 </head>
 <body>
@@ -811,6 +816,12 @@ const HABIBA = [
  ['NLNKfP6KLqY', 'Black burger'], ['Mo0tp6bQtlg', 'Red burger'], ['eAhGayvC7dE', 'Green burger'],
  ['SG7v9F-7Y8E', 'Soupe de poissons'], ['ODQOoxgY4ew', 'Soupe chinoise'], ['J4mQX6h2hYk', 'Conseils et astuces']
 ].map(([id, t], i) => ({ id, name: `Salé 3 - ${String(i + 1).padStart(2, '0')} - ${t}` }));
+const YTPH = [['#7a1f3d', '#c2410c'], ['#c2410c', '#f59f4a'], ['#5b2a46', '#d9480f'], ['#8a4b12', '#e0a526'], ['#9d174d', '#f08a5d'], ['#6b2d2d', '#e76f51']];
+function ytPlaceholder(f) {
+  const m = f.name.match(/-\s*(\d{1,3})\s*-/), n = m ? m[1] : '', c = YTPH[(+n || f.name.length) % YTPH.length];
+  const ph = h('div', { class: 'ytph' }, n ? h('span', { class: 'num' }, n) : null);
+  ph.style.background = `linear-gradient(150deg,${c[0]},${c[1]})`; return ph;
+}
 const habMissing = () => { const have = new Set(files.filter(isYt).map(f => f.appProperties.yt)); return HABIBA.filter(v => !have.has(v.id)); };
 function updateHabBtn() {
   const n = habMissing().length, b = $('habBtn'); if (!b) return;
@@ -1015,7 +1026,12 @@ const thumbObs = mkObs($('main')), thumbObs2 = mkObs($('rdetail'));
 function card(f, onOpen) {
   const thumb = h('div', { class: 'thumb' }, ext(f));
   thumb.dataset.id = f.id; thumb._f = f;
-  if (isYt(f)) { thumb.replaceChildren(h('img', { src: `https://i.ytimg.com/vi/${encodeURIComponent(f.appProperties.yt)}/hqdefault.jpg`, alt: '', loading: 'lazy' })); } else thumbObs.observe(thumb);
+  if (isYt(f)) {
+    // Vignette YouTube si elle existe (vidéo publique/non répertoriée). Les vidéos privées n'en ont pas : Google renvoie alors une petite image grise (120 px), qu'on ignore.
+    thumb.replaceChildren(ytPlaceholder(f));
+    const im = new Image(); im.alt = ''; im.onload = () => { if (im.naturalWidth > 130) thumb.replaceChildren(im); };
+    im.src = `https://i.ytimg.com/vi/${encodeURIComponent(f.appProperties.yt)}/hqdefault.jpg`;
+  } else thumbObs.observe(thumb);
   const star = h('button', { class: 'fav' + (f.starred ? ' star-on' : ''), 'aria-label': 'Favori', onclick: e => { e.stopPropagation(); toggleStar(f); } },
     svgStar());
   const d = new Date(f.modifiedTime).toLocaleDateString('fr-FR');
