@@ -411,6 +411,22 @@ button:active{transform:scale(.94)}
 #toast.tk-busy{padding-left:10px}
 .empty .bkwrap{padding:26px 0}
 #loading .bkwrap{font-size:15px}
+
+.habrow{margin-top:8px}
+.habrow .btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;height:44px;font-size:14px}
+.habrow .btn svg{width:18px;height:18px}
+.habrow .btn.done{opacity:.6}
+#ytview{position:fixed;inset:0;z-index:25;background:var(--bg);display:flex;flex-direction:column;animation:slide .3s cubic-bezier(.2,.7,.2,1);overflow-y:auto}
+.ythead{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:#14100c;color:#fff}
+.ythead .iconbtn{color:#fff}
+.yttitle{flex:1;min-width:0;font-weight:700;font-size:15px;line-height:1.25}
+.ytframe{background:#000;aspect-ratio:16/9;width:100%}
+.ytframe iframe{width:100%;height:100%;border:0;display:block}
+.ytbody{padding:16px 16px calc(32px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+.ytbody .prow{display:flex;gap:10px;flex-wrap:wrap}
+.ytbody .btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.ytbody .btn svg{width:18px;height:18px}
+.danger-t{color:#e03131!important}
 </style>
 </head>
 <body>
@@ -452,6 +468,7 @@ button:active{transform:scale(.94)}
         <button data-sub="videos" id="subVids"><span data-i="clapper"></span><span class="lbl">Vidéos</span><span class="cnt" id="cVids"></span></button>
         <button class="favt" id="favToggle" aria-label="Afficher seulement les favoris" aria-pressed="false"><span data-i="star"></span><span class="lbl" id="favLbl">Favoris</span></button>
       </div>
+      <div class="habrow hidden" id="habRow"><button class="btn secondary" id="habBtn" type="button"><span data-i="download"></span><span class="lbl">Exporter vidéo Habiba</span></button></div>
       <div class="seg hidden" id="seg">
         <button class="on" data-v="all" id="tabAll"><span data-i="book"></span><span class="lbl">Toutes</span></button>
         <button data-v="fav" id="tabFav"><span data-i="star"></span><span class="lbl">Favoris</span></button>
@@ -578,6 +595,7 @@ const IC = {
   share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>',
   trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
   upload: '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   up: '<path d="m18 15-6-6-6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
@@ -754,8 +772,8 @@ async function ensureFolder() {
   return folderId;
 }
 const FIELDS = 'id,name,mimeType,size,starred,modifiedTime,thumbnailLink,appProperties';
-async function listQuery(extra = '') {
-  const q = `'${folderId}' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'${extra}`;
+async function listQuery(extra = '', parent = folderId) {
+  const q = `'${parent}' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'${extra}`;
   let out = [], pageToken = '';
   do {
     const u = `${API}/files?q=${encodeURIComponent(q)}&fields=nextPageToken,files(${FIELDS})&pageSize=200&orderBy=name${pageToken ? '&pageToken=' + pageToken : ''}`;
@@ -765,11 +783,86 @@ async function listQuery(extra = '') {
   return out;
 }
 
+
+/* ===================== Vidéos YouTube (liens) : dossier « Vidéo-recettes » ===================== */
+// Les liens sont enregistrés comme petits fichiers « .url » dans pdf Cuisine / Vidéo-recettes (appProperties : yt = identifiant YouTube, t = tags).
+// Aucune vidéo n'est copiée : la lecture passe par le lecteur officiel YouTube.
+const VIDREC = 'Vidéo-recettes';
+let vidFolderId = null;
+const isYt = f => !!(f.appProperties && f.appProperties.yt);
+const isVidItem = f => isVid(f) || isYt(f);
+async function findVidFolder(create) {
+  if (vidFolderId) return vidFolderId;
+  const q = `'${folderId}' in parents and name='${esc(VIDREC)}' and mimeType='${FOLDER_MIME}' and trashed=false`;
+  const r = await (await api(`${API}/files?q=${encodeURIComponent(q)}&fields=files(id)&pageSize=1`)).json();
+  if (r.files && r.files[0]) return (vidFolderId = r.files[0].id);
+  if (!create) return null;
+  const m = await (await api(`${API}/files?fields=id`, { method: 'POST', headers: JSONH, body: JSON.stringify({ name: VIDREC, mimeType: FOLDER_MIME, parents: [folderId] }) })).json();
+  return (vidFolderId = m.id);
+}
+const HABIBA_TAG = 'Habiba';
+const HABIBA = [
+ ['U6VsUYS8aEc', 'Pastilla saumon crumble salé'], ['VckAtVft2DI', 'Pastilla poulet crevette'], ['mWRB-dcD-Eg', 'Pastilla viande hachée champignons'],
+ ['ufvtk1jbTvo', 'Briwat poulet basilic'], ['3Cc9A_mAFIs', 'Briwat poulet charcuterie'], ['Uzi0S7Px18U', 'Carré pané red curry'],
+ ['iDL_iPpGP6Y', 'Cigare légumes dinde fumée'], ['6qU5byw9lMs', 'Cigare feta surimi'], ['8WESC58jqmY', 'Cigare poulet curcuma kounafa'],
+ ['vRSlIUO0YVM', 'Bourses crevettes'], ['e7gmLCPo7WU', 'Cigare crevette'], ['FMwernNzRqk', 'Cigare crevette amande tomate marinée'],
+ ['MiNhFfvrBYs', 'Crevette crunchy'], ['letyrLMLH28', 'Rghifat'], ['nsoXSwlNs-I', 'Croquettes'],
+ ['4CA0ZVnZ678', 'Vol-au-vent et croissant saucisse'], ['nU894UCoDQA', 'Navettes et bugles partie 1'], ['coTMZMRvFK8', 'Navettes et bugles partie 2'],
+ ['NLNKfP6KLqY', 'Black burger'], ['Mo0tp6bQtlg', 'Red burger'], ['eAhGayvC7dE', 'Green burger'],
+ ['SG7v9F-7Y8E', 'Soupe de poissons'], ['ODQOoxgY4ew', 'Soupe chinoise'], ['J4mQX6h2hYk', 'Conseils et astuces']
+].map(([id, t], i) => ({ id, name: `Salé 3 - ${String(i + 1).padStart(2, '0')} - ${t}` }));
+const habMissing = () => { const have = new Set(files.filter(isYt).map(f => f.appProperties.yt)); return HABIBA.filter(v => !have.has(v.id)); };
+function updateHabBtn() {
+  const n = habMissing().length, b = $('habBtn'); if (!b) return;
+  $('habRow').classList.toggle('hidden', sub !== 'videos');
+  b.querySelector('.lbl').textContent = n ? `Exporter vidéo Habiba · ${n} à ajouter` : 'Vidéos Habiba : tout est ajouté';
+  b.disabled = !n; b.classList.toggle('done', !n);
+}
+async function importHabiba() {
+  const todo = habMissing(); if (!todo.length) return;
+  if (!(await ask({ title: `Ajouter ${todo.length} vidéo${todo.length > 1 ? 's' : ''} de Habiba ?`, text: `Elles seront rangées dans « ${VIDREC} » avec le tag « ${HABIBA_TAG} ». Ce sont des liens YouTube lus dans l'appli : aucune vidéo n'est copiée.`, ok: 'Ajouter', ic: IC.clapper }))) return;
+  let ok = 0; const fail = [];
+  try {
+    const vf = await findVidFolder(true);
+    for (let i = 0; i < todo.length; i++) {
+      const v = todo[i]; toast(`Ajout des vidéos… ${i + 1}/${todo.length}`, 0);
+      try { await uploadFile(new Blob([`[InternetShortcut]\nURL=https://youtu.be/${v.id}\n`], { type: 'text/plain' }), vf, v.name + '.url', { yt: v.id, t: HABIBA_TAG }); ok++; }
+      catch (e) { fail.push(v.name + ' : ' + e.message); }
+    }
+  } catch (e) { toast('Échec : ' + e.message, 5000); return; }
+  await loadFiles();
+  toast(fail.length ? `${ok} ajoutée${ok > 1 ? 's' : ''}, ${fail.length} en échec : relancez le bouton` : `${ok} vidéo${ok > 1 ? 's' : ''} ajoutée${ok > 1 ? 's' : ''}`, 4500);
+}
+let ytEl = null;
+function openYt(f) {
+  const id = f.appProperties.yt;
+  if (!ytEl) { ytEl = h('div', { id: 'ytview', class: 'hidden' }); document.body.append(ytEl); }
+  const close = () => { ytEl.classList.add('hidden'); ytEl.replaceChildren(); };
+  const tags = h('div', { class: 'chips' }); getTags(f).forEach(t => tags.append(tagEl(t, 'big')));
+  ytEl.replaceChildren(
+    h('div', { class: 'ythead' }, h('button', { class: 'iconbtn', 'aria-label': 'Fermer', onclick: () => history.back() }, icon(IC.close)), h('div', { class: 'yttitle' }, f.name.replace(/\.url$/i, ''))),
+    h('div', { class: 'ytframe' }, h('iframe', { src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?rel=0&playsinline=1&autoplay=1`, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: '', referrerpolicy: 'strict-origin-when-cross-origin', title: f.name })),
+    h('div', { class: 'ytbody' }, tags,
+      h('div', { class: 'hint' }, 'Si la vidéo ne se lance pas ici, ouvrez-la directement dans YouTube.'),
+      h('div', { class: 'prow' },
+        h('a', { class: 'btn', href: `https://youtu.be/${id}`, target: '_blank', rel: 'noopener' }, icon(IC.play), 'Ouvrir dans YouTube'),
+        h('button', { class: 'btn secondary danger-t', type: 'button', onclick: async () => {
+          if (!(await ask({ title: 'Retirer cette vidéo ?', text: 'Le lien ira dans la corbeille de Google Drive. La vidéo YouTube n\'est pas touchée.', ok: 'Retirer', danger: true }))) return;
+          try { await api(`${API}/files/${f.id}?fields=id`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ trashed: true }) }); files = files.filter(x => x.id !== f.id); history.back(); render(); toast('Vidéo retirée'); }
+          catch (e) { toast('Échec : ' + e.message, 4000); }
+        } }, icon(IC.trash), 'Retirer'))));
+  ytEl.classList.remove('hidden'); pushOverlay(close);
+}
+
 /* ===================== État & liste ===================== */
 let sub = store.get('sub') === 'videos' ? 'videos' : 'docs', files = [], view = 'all', query = '', sortBy = 'name', contentHits = new Set(), searchSeq = 0;
 
 async function loadFiles() {
-  try { files = await listQuery(); files.forEach(f => { f.lv = +((f.appProperties || {}).lv || 0); }); } catch (e) { toast('Erreur : ' + e.message, 5000); }
+  try {
+    files = await listQuery();
+    const vf = await findVidFolder(); if (vf) files = files.concat(await listQuery('', vf));
+    files.forEach(f => { f.lv = +((f.appProperties || {}).lv || 0); });
+  } catch (e) { toast('Erreur : ' + e.message, 5000); }
   render();
 }
 function matches(f) {
@@ -780,11 +873,11 @@ function matches(f) {
 }
 function render() {
   const list = $('list'); list.replaceChildren();
-  const vids = sub === 'videos', all = files.filter(f => isVid(f) === vids);
+  const vids = sub === 'videos', all = files.filter(f => isVidItem(f) === vids);
   renderTagBar($('tagsR'), all, ftags, render);
   let items = all.filter(f => (view === 'all' || f.starred) && matches(f) && [...ftags].every(t => getTags(f).includes(t)));
   items.sort(sortBy === 'recent' ? (a, b) => (b.lv - a.lv) || b.modifiedTime.localeCompare(a.modifiedTime) : (a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base', numeric: true }));
-  const nf = all.filter(f => f.starred).length, nv = files.filter(isVid).length;
+  const nf = all.filter(f => f.starred).length, nv = files.filter(isVidItem).length;
   $('tabAll').querySelector('.lbl').textContent = `Toutes (${all.length})`;
   $('tabFav').querySelector('.lbl').textContent = `Favoris (${nf})`;
   $('cDocs').textContent = files.length - nv; $('cVids').textContent = nv;
@@ -793,7 +886,7 @@ function render() {
   $('subDocs').classList.toggle('on', !vids); $('subVids').classList.toggle('on', vids);
   $('cntR').textContent = all.length ? (vids ? `${all.length} vidéo${all.length > 1 ? 's' : ''}` : `${all.length} document${all.length > 1 ? 's' : ''}`) : '';
   $('q').placeholder = vids ? 'Rechercher une vidéo' : 'Rechercher une recette';
-  list.classList.toggle('vids', vids);
+  list.classList.toggle('vids', vids); updateHabBtn();
   if (!items.length) {
     list.append(h('div', { class: 'empty' }, all.length
       ? (view === 'fav' && !query ? 'Aucun favori pour l\'instant. Touchez l\'étoile pour en ajouter.' : 'Aucun résultat.')
@@ -801,9 +894,10 @@ function render() {
     return;
   }
   const grid = h('div', { class: 'grid' });
-  items.forEach((f, i) => grid.append(card(f, vids ? () => openVideos(items.filter(isVid), f) : null)));
+  items.forEach((f, i) => grid.append(card(f, isYt(f) ? () => openYt(f) : vids ? () => openVideos(items.filter(isVid), f) : null)));
   list.append(grid);
 }
+$('habBtn').addEventListener('click', importHabiba);
 $('favToggle').addEventListener('click', () => $(view === 'fav' ? 'tabAll' : 'tabFav').click());
 document.querySelectorAll('#subseg button[data-sub]').forEach(b => b.addEventListener('click', () => {
   sub = b.dataset.sub; store.set('sub', sub); ftags.clear && ftags.clear(); render(); playEnter($('list'));
@@ -920,14 +1014,15 @@ const thumbObs = mkObs($('main')), thumbObs2 = mkObs($('rdetail'));
 
 function card(f, onOpen) {
   const thumb = h('div', { class: 'thumb' }, ext(f));
-  thumb.dataset.id = f.id; thumbObs.observe(thumb); thumb._f = f;
+  thumb.dataset.id = f.id; thumb._f = f;
+  if (isYt(f)) { thumb.replaceChildren(h('img', { src: `https://i.ytimg.com/vi/${encodeURIComponent(f.appProperties.yt)}/hqdefault.jpg`, alt: '', loading: 'lazy' })); } else thumbObs.observe(thumb);
   const star = h('button', { class: 'fav' + (f.starred ? ' star-on' : ''), 'aria-label': 'Favori', onclick: e => { e.stopPropagation(); toggleStar(f); } },
     svgStar());
   const d = new Date(f.modifiedTime).toLocaleDateString('fr-FR');
-  return h('div', { class: 'card' + (isVid(f) ? ' vcard' : ''), role: 'button', onclick: () => onOpen ? onOpen() : openFile(f) },
-    thumb, isVid(f) ? h('span', { class: 'vplay' }, icon(IC.play)) : null, star,
+  return h('div', { class: 'card' + (isVidItem(f) ? ' vcard' : ''), role: 'button', onclick: () => onOpen ? onOpen() : openFile(f) },
+    thumb, isVidItem(f) ? h('span', { class: 'vplay' }, icon(IC.play)) : null, star,
     h('div', { class: 'meta' },
-      h('div', { class: 'name' }, f.name.replace(/\.(pdf|mp4|mov|m4v)$/i, '')), tagRow(f, 2, ''),
+      h('div', { class: 'name' }, f.name.replace(/\.(pdf|mp4|mov|m4v|url)$/i, '')), tagRow(f, 2, ''),
       h('div', { class: 'sub' }, [fmtSize(f.size), d].filter(Boolean).join(' · '), contentHits.has(f.id) && !norm(f.name).includes(norm(query).split(/\s+/)[0]) ? h('span', { class: 'badge' }, 'contenu') : null)));
 }
 function svgStar() {
