@@ -457,6 +457,8 @@ button:active{transform:scale(.94)}
 .plrow .pt{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .plhead{display:flex;align-items:center;justify-content:space-between;margin-top:14px}.plhead label{margin:0}
 .pltools{margin-top:6px}
+.syncrow{display:flex;gap:10px;align-items:flex-start;margin-top:10px;font-size:13px;color:var(--muted);line-height:1.35}
+.syncrow input{width:20px;height:20px;margin-top:1px;accent-color:var(--accent);flex:0 0 auto}
 .plrow.off{opacity:.55}
 .plchk{flex:0 0 22px;width:22px;height:22px;border-radius:7px;border:2px solid #d9c9b4;display:flex;align-items:center;justify-content:center;background:#fff;box-sizing:border-box}
 .plchk.on{background:var(--accent);border-color:var(--accent)}
@@ -990,6 +992,7 @@ async function ytTitleOnline(id) {
 }
 function openYtImport(opts = {}) {
   let items = [], busy = false, picked = []; const titles = new Map();
+  const syncChk = h('input', { type: 'checkbox', checked: '' });
   const ta = h('textarea', { class: 'fld', placeholder: 'https://youtu.be/…\nMa tarte | https://youtu.be/…\n(un lien par ligne, avec ou sans titre)', spellcheck: 'false' });
   const list = h('div', { class: 'glist yilist' }), sum = h('div', { class: 'hint' });
   const tp = tagPicker([]);
@@ -1014,13 +1017,14 @@ function openYtImport(opts = {}) {
     const n = items.filter(i => !h0.has(i.id)).length;
     const tot = n + picked.length;
     sum.textContent = (items.length ? `${items.length} lien${items.length > 1 ? 's' : ''} reconnu${items.length > 1 ? 's' : ''} · ${n} à ajouter` : (opts.files ? 'Collez des liens YouTube et/ou choisissez des fichiers vidéo.' : 'Collez des liens ou choisissez un fichier.')) + (picked.length ? ` · ${picked.length} fichier${picked.length > 1 ? 's' : ''} vidéo` : '');
-    go.disabled = !tot || busy; go.textContent = tot ? `Ajouter ${tot} vidéo${tot > 1 ? 's' : ''}` : 'Ajouter';
+    const adopt = opts.playlist && syncChk.checked && items.some(i => h0.has(i.id));
+    go.disabled = (!tot && !adopt) || busy; go.textContent = tot ? `Ajouter ${tot} vidéo${tot > 1 ? 's' : ''}` : (adopt ? 'Activer la synchronisation' : 'Ajouter');
   };
-  ta.addEventListener('input', reparse);
+  ta.addEventListener('input', reparse); syncChk.addEventListener('change', reparse);
   const fin = h('input', { type: 'file', accept: '.pdf,.txt,.csv,application/pdf,text/plain', class: 'hidden' });
   fin.addEventListener('change', async () => { const fl = fin.files[0]; fin.value = ''; if (!fl) return; try { toast('Lecture du fichier…', 0); ta.value = (ta.value ? ta.value + '\n' : '') + await textFromFile(fl); $('toast').classList.add('hidden'); reparse(); } catch (e) { toast('Échec : ' + e.message, 4000); } });
   go.addEventListener('click', async () => {
-    const h0 = have(), todo = items.filter(i => !h0.has(i.id)); if ((!todo.length && !picked.length) || busy) return;
+    const h0 = have(), todo = items.filter(i => !h0.has(i.id)); if ((!todo.length && !picked.length && !(opts.playlist && syncChk.checked)) || busy) return;
     busy = true; go.disabled = true; const tags = tp.get(), tagVal = tags.join('|');
     let ok = 0; const fail = [];
     try {
@@ -1029,8 +1033,16 @@ function openYtImport(opts = {}) {
         const v = todo[i]; toast(`Ajout des vidéos… ${i + 1}/${todo.length}`, 0);
         let t = finalName(v, i + 1) || await ytTitleOnline(v.id) || `Vidéo YouTube ${v.id}`;
         t = t.replace(/[\\/]/g, '-').slice(0, 150);
-        try { await uploadFile(new Blob([`[InternetShortcut]\nURL=https://youtu.be/${v.id}\n`], { type: 'text/plain' }), vf, t + '.url', { yt: v.id, ...(tagVal ? { t: tagVal } : {}) }); ok++; }
+        try { await uploadFile(new Blob([`[InternetShortcut]\nURL=https://youtu.be/${v.id}\n`], { type: 'text/plain' }), vf, t + '.url', { yt: v.id, ...(tagVal ? { t: tagVal } : {}), ...(opts.playlist && syncChk.checked ? { pl: opts.playlist.id } : {}) }); ok++; }
         catch (e) { fail.push(t + ' : ' + e.message); }
+      }
+      // Playlist synchronisée : les vidéos déjà présentes (importées avant) sont rattachées à la playlist.
+      if (opts.playlist && syncChk.checked) {
+        store.set('plTitles', { ...(store.get('plTitles') || {}), [opts.playlist.id]: opts.playlist.title || opts.playlist.id });
+        const ids = new Set(items.map(i => i.id));
+        for (const f of files.filter(x => isYt(x) && ids.has(x.appProperties.yt) && !x.appProperties.pl)) {
+          try { await api(`${API}/files/${f.id}?fields=id`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ appProperties: { pl: opts.playlist.id } }) }); } catch {}
+        }
       }
       const pf = prefixOf();
       for (let i = 0; i < picked.length; i++) {
@@ -1053,6 +1065,7 @@ function openYtImport(opts = {}) {
   sh.replaceChildren(h('div', { class: 'panel' }, h('h3', {}, opts.files ? 'Ajouter des vidéos' : 'Exporter des vidéos YouTube'),
     h('p', { class: 'hint' }, opts.files ? 'Collez un ou plusieurs liens YouTube, ou choisissez des fichiers vidéo : ils sont rangés dans « Vidéo-recettes » avec les tags choisis. Un lien YouTube ne copie pas la vidéo.' : 'Collez des liens YouTube (ou choisissez un PDF / fichier texte qui en contient). Ils sont rangés dans « Vidéo-recettes » avec le tag de votre choix. Aucune vidéo n\'est copiée.'),
     ta, extra,
+    opts.playlist ? h('label', { class: 'syncrow' }, syncChk, h('span', {}, `Synchroniser « ${opts.playlist.title || 'cette playlist'} » à chaque ouverture de l'appli (nouvelles vidéos ajoutées, vidéos retirées supprimées)`)) : null,
     sum, list, h('label', {}, 'Libellé devant chaque titre (facultatif)'), lab, h('label', {}, 'Tags à appliquer'), tp.el,
     h('div', { class: 'prow' }, h('button', { class: 'btn secondary', type: 'button', onclick: closeSheet }, 'Annuler'), go)));
   sh.classList.remove('hidden'); sh.onclick = e => { if (e.target === sh) closeSheet(); };
@@ -1084,6 +1097,41 @@ async function loadPlaylistVideos(pid, onPage) {
   }
   return out;
 }
+
+// Synchronisation des playlists importées : à l'ouverture de l'appli (et à l'actualisation), les nouvelles vidéos sont ajoutées
+// et celles retirées de la playlist sont mises à la corbeille de Drive (récupérables). Sécurités : on ne touche à rien si la lecture
+// de la playlist échoue ou renvoie 0 vidéo.
+let syncing = false;
+async function syncPlaylists(force) {
+  if (syncing || !store.get('ytOK')) return;
+  const ids = [...new Set(files.filter(isYt).map(f => f.appProperties.pl).filter(Boolean))]; if (!ids.length) return;
+  if (!force && Date.now() - (+store.get('plSyncAt') || 0) < 300000) return;
+  syncing = true; store.set('plSyncAt', Date.now());
+  let added = 0, removed = 0;
+  try {
+    for (const pid of ids) {
+      let vids; try { vids = await loadPlaylistVideos(pid); } catch (e) { if (ytAuthError(e) === 'auth') return; continue; }
+      if (!vids.length) continue;
+      const inList = new Set(vids.map(v => v.id)), excluded = new Set(store.get('plExcluded') || []);
+      const known = new Set(files.filter(isYt).map(f => f.appProperties.yt));
+      const mine = files.filter(f => isYt(f) && f.appProperties.pl === pid);
+      let common = null; for (const f of mine) { const t = getTags(f); common = common ? common.filter(x => t.includes(x)) : t.slice(); }
+      const tagVal = (common || []).join('|'); let vf = null;
+      for (const v of vids) {
+        if (known.has(v.id) || excluded.has(v.id)) continue; known.add(v.id);
+        try {
+          vf = vf || await findVidFolder(true);
+          const t = (v.title || await ytTitleOnline(v.id) || `Vidéo YouTube ${v.id}`).replace(/[\\/]/g, '-').slice(0, 150);
+          await uploadFile(new Blob([`[InternetShortcut]\nURL=https://youtu.be/${v.id}\n`], { type: 'text/plain' }), vf, t + '.url', { yt: v.id, pl: pid, ...(tagVal ? { t: tagVal } : {}) }); added++;
+        } catch {}
+      }
+      for (const f of mine) if (!inList.has(f.appProperties.yt)) {
+        try { await api(`${API}/files/${f.id}?fields=id`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ trashed: true }) }); removed++; } catch {}
+      }
+    }
+  } finally { syncing = false; }
+  if (added || removed) { await loadFiles(); toast(`Playlists synchronisées : ${added ? '+' + added : ''}${added && removed ? ' / ' : ''}${removed ? '−' + removed : ''} vidéo${added + removed > 1 ? 's' : ''}`, 4500); }
+}
 function openPlaylistImport() {
   const sh = $('sheet'), msg = h('div', { class: 'hint' }), lst = h('div', { class: 'plist' });
   const url = h('input', { type: 'text', class: 'fld', placeholder: 'Lien de la playlist (youtube.com/playlist?list=…)', spellcheck: 'false', enterkeyhint: 'go' });
@@ -1105,7 +1153,7 @@ function openPlaylistImport() {
     try {
       const vids = await loadPlaylistVideos(pid, n => { const c = $('plcount'); if (c) c.textContent = n + ' vidéos trouvées…'; });
       if (!vids.length) { show(h('p', { class: 'hint' }, 'Cette playlist est vide ou inaccessible.'), h('div', { class: 'prow' }, h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Fermer'))); return; }
-      closeSheet(); openYtImport({ files: false, text: vids.map(v => (v.title ? v.title + ' | ' : '') + 'https://youtu.be/' + v.id).join('\n') });
+      closeSheet(); openYtImport({ files: false, playlist: { id: pid, title }, text: vids.map(v => (v.title ? v.title + ' | ' : '') + 'https://youtu.be/' + v.id).join('\n') });
       toast(`${vids.length} vidéos lues dans « ${title || 'la playlist'} »`, 3500);
     } catch (e) { fail(e); }
   };
@@ -1136,12 +1184,23 @@ function openPlaylistImport() {
     }) : [h('div', { class: 'hint' }, plAll.length ? 'Aucune playlist affichée. Touchez « Choisir » pour en afficher.' : 'Aucune playlist sur ce compte. Collez un lien ci-dessus.')]));
   };
   chooseBtn.addEventListener('click', () => { choosing = !choosing; drawPl(); });
+  const syncBox = h('div', {});
+  const drawSync = () => {
+    const ids = [...new Set(files.filter(isYt).map(f => f.appProperties.pl).filter(Boolean))], tt = store.get('plTitles') || {};
+    syncBox.replaceChildren(...(ids.length ? [h('label', { style: 'margin-top:14px;display:block' }, 'Playlists synchronisées'),
+      ...ids.map(id => h('div', { class: 'plrow', style: 'cursor:default' }, h('div', { class: 'pt', dir: 'auto' }, tt[id] || id),
+        h('button', { class: 'btn secondary sm', type: 'button', onclick: async () => {
+          for (const f of files.filter(x => isYt(x) && x.appProperties.pl === id)) { try { await api(`${API}/files/${f.id}?fields=id`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ appProperties: { pl: null } }) }); delete f.appProperties.pl; } catch {} }
+          drawSync(); toast('Synchronisation arrêtée (les vidéos restent)');
+        } }, 'Arrêter')))] : []));
+  };
+  drawSync();
   const go = () => { const pid = playlistIdOf(url.value); if (!pid) { msg.textContent = 'Lien de playlist non reconnu (il doit contenir « list= »).'; return; } pick(pid, ''); };
   url.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   if (!store.get('ytOK')) return wantAuth();
   show(h('p', { class: 'hint' }, 'Choisissez une de vos playlists, ou collez le lien d\'une playlist.'), url, msg,
     h('div', { class: 'prow' }, h('button', { class: 'btn secondary', type: 'button', onclick: closeSheet }, 'Annuler'), h('button', { class: 'btn', type: 'button', onclick: go }, 'Charger')),
-    h('div', { class: 'plhead' }, h('label', {}, 'Mes playlists'), chooseBtn), plTools, lst);
+    h('div', { class: 'plhead' }, h('label', {}, 'Mes playlists'), chooseBtn), plTools, lst, syncBox);
   lst.replaceChildren(h('div', { class: 'hint' }, 'Chargement…'));
   (async () => {
     try {
@@ -1171,7 +1230,7 @@ function openYt(f) {
         h('a', { class: 'btn', href: `https://youtu.be/${id}`, target: '_blank', rel: 'noopener' }, icon(IC.play), 'Ouvrir dans YouTube'),
         h('button', { class: 'btn secondary danger-t', type: 'button', onclick: async () => {
           if (!(await ask({ title: 'Retirer cette vidéo ?', text: 'Le lien ira dans la corbeille de Google Drive. La vidéo YouTube n\'est pas touchée.', ok: 'Retirer', danger: true }))) return;
-          try { await api(`${API}/files/${f.id}?fields=id`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ trashed: true }) }); files = files.filter(x => x.id !== f.id); history.back(); render(); toast('Vidéo retirée'); }
+          try { if (f.appProperties.pl) store.set('plExcluded', [...new Set([...(store.get('plExcluded') || []), f.appProperties.yt])]); await api(`${API}/files/${f.id}?fields=id`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ trashed: true }) }); files = files.filter(x => x.id !== f.id); history.back(); render(); toast('Vidéo retirée'); }
           catch (e) { toast('Échec : ' + e.message, 4000); }
         } }, icon(IC.trash), 'Retirer'))));
   ytEl.classList.remove('hidden'); pushOverlay(close);
@@ -1389,7 +1448,7 @@ for (const t of document.querySelectorAll('#seg button')) t.addEventListener('cl
   view = t.dataset.v; document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x === t)); render();
 });
 $('sort').addEventListener('change', e => { sortBy = e.target.value; store.set('sort', sortBy); render(); });
-document.querySelectorAll('.js-refresh').forEach(b => b.addEventListener('click', async () => { toast('Actualisation…', 1000); await loadFiles(); photosCache.clear(); if (realsLoaded) await loadReals(); }));
+document.querySelectorAll('.js-refresh').forEach(b => b.addEventListener('click', async () => { toast('Actualisation…', 1000); await loadFiles(); syncPlaylists(true); photosCache.clear(); if (realsLoaded) await loadReals(); }));
 
 /* ===================== Upload ===================== */
 $('fab').addEventListener('click', () => section === 'real' ? openRealSheet(null) : sub === 'videos' ? openYtImport({ files: true }) : $('file').click());
@@ -2343,6 +2402,7 @@ async function enterApp() {
     return;
   }
   // Retour de Google après l'autorisation YouTube : on rouvre directement le choix de la playlist.
+  syncPlaylists(false);
   if (store.get('ytPending')) { store.del('ytPending'); const b = document.querySelector('[data-sub="videos"]'); if (b && sub !== 'videos') b.click(); openPlaylistImport(); }
 }
 function startSignIn() {
