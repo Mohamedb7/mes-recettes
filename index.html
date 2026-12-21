@@ -683,31 +683,69 @@ const DEFAULT_TAGS = ['Pâtisserie', 'Salé', 'Sucré', 'Chaud', 'Froid', 'Glace
    Stockés dans la propriété Drive « dir » (noms séparés par |). Sans « dir », le dossier est déduit :
    playlist synchronisée → titre de la playlist ; « Salé 3 - 04 - … » → « Salé 3 » ; « Sablé_vidéo1 » → « Sablé ». */
 const NOFOLD = '·';
-function foldersOf(f) {
-  const ap = f.appProperties || {};
-  if (ap.dir !== undefined) return ap.dir === NOFOLD ? [] : ap.dir.split('|').filter(Boolean);
-  if (ap.pl) { const t = (store.get('plTitles') || {})[ap.pl]; if (t) return [t]; }
-  const n = f.name.replace(/\.[^.]+$/, '');
-  let m = n.match(/^(.+?)\s+-\s+\d{1,3}\s+-\s+/); if (m) return [m[1].trim()];
-  if (isYt(f)) { m = n.match(/^([^_]{2,30})_/); if (m) return [m[1].trim()]; }
-  return [];
+const BIDI = /[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+const cleanFolder = n => String(n || '').replace(BIDI, '').replace(/\s+/g, ' ').trim();
+const FKEYS = ['dir', ...Array.from({ length: 8 }, (_, i) => 'f' + i)];
+// Chaque dossier est dans sa propre propriété Drive (f0, f1…) : jusqu'à ~120 octets par nom, donc de longs titres sont possibles.
+const dirProps = arr => arr.length ? Object.fromEntries(arr.slice(0, 8).map((n, i) => ['f' + i, n])) : { f0: NOFOLD };
+const dirReset = arr => ({ ...Object.fromEntries(FKEYS.map(k => [k, null])), ...dirProps(arr) });
+function setDirLocal(f, arr) { const ap = { ...(f.appProperties || {}) }; FKEYS.forEach(k => delete ap[k]); f.appProperties = { ...ap, ...dirProps(arr) }; }
+// Regroupement automatique des vidéos sans dossier : mêmes premiers mots (jusqu'à un chiffre) partagés par au moins 3 vidéos.
+let autoFolderMap = new Map();
+function rebuildAuto() {
+  autoFolderMap = new Map();
+  const cand = [];
+  for (const f of files) {
+    if (!isVidItem(f) || explicitFolders(f) || ruleFolder(f)) continue;
+    const n = f.name.replace(/\.[^.]+$/, '');
+    const words = cleanFolder(n).split(' ').filter(Boolean), lead = [];
+    for (const w of words) { if (/^\d+[/:)\-.]*$/.test(w) || !/[\p{L}]/u.test(w)) break; lead.push(w); if (lead.length >= 5) break; }
+    if (lead.length >= 2) cand.push({ f, lead });
+  }
+  const cnt = new Map();
+  cand.forEach(c => { for (let k = 2; k <= c.lead.length; k++) { const key = norm(c.lead.slice(0, k).join(' ')); cnt.set(key, (cnt.get(key) || 0) + 1); } });
+  for (const c of cand) {
+    for (let k = c.lead.length; k >= 2; k--) {
+      const key = norm(c.lead.slice(0, k).join(' '));
+      if (cnt.get(key) >= 3) { autoFolderMap.set(c.f.id, c.lead.slice(0, k).join(' ').replace(/[\s,;:\-–—]+$/, '')); break; }
+    }
+  }
 }
-const dirBytes = a => new TextEncoder().encode(a.join('|')).length;
+function explicitFolders(f) {
+  const ap = f.appProperties || {}; if (!FKEYS.some(k => ap[k] !== undefined)) return null;
+  const raw = []; if (ap.dir !== undefined) raw.push(...ap.dir.split('|')); for (let i = 0; i < 8; i++) if (ap['f' + i] !== undefined) raw.push(ap['f' + i]);
+  if (raw[0] === NOFOLD) return [];
+  return [...new Set(raw.map(cleanFolder).filter(Boolean))];
+}
+function ruleFolder(f) {
+  const ap = f.appProperties || {};
+  if (ap.pl) { const t = cleanFolder((store.get('plTitles') || {})[ap.pl]); if (t) return [t]; }
+  const n = cleanFolder(f.name.replace(/\.[^.]+$/, ''));
+  let m = n.match(/^(.{2,60}?)\s+-\s+\d{1,3}\s+-\s+/); if (m) return [m[1].trim()];
+  if (isYt(f)) { m = n.match(/^([^_]{2,30})_/); if (m) return [m[1].trim()]; }
+  return null;
+}
+function foldersOf(f) {
+  const ex = explicitFolders(f); if (ex) return ex;
+  const r = ruleFolder(f); if (r) return r;
+  const a = autoFolderMap.get(f.id); return a ? [a] : [];
+}
+const folderTooLong = n => new TextEncoder().encode(n).length > 118;
 const allFolders = () => [...new Set(files.filter(isVidItem).flatMap(foldersOf))].sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base', numeric: true }));
 function folderPicker(initial) {
   let sel = [...initial];
   const chips = h('div', { class: 'tagpick' }), hint = h('div', { class: 'hint' });
-  const inp = h('input', { type: 'text', dir: 'auto', class: 'fld', placeholder: 'Nouveau dossier (ex : Pâtisserie)', maxlength: '30', enterkeyhint: 'done' });
+  const inp = h('input', { type: 'text', dir: 'auto', class: 'fld', placeholder: 'Nouveau dossier (ex : Pâtisserie)', maxlength: '100', enterkeyhint: 'done' });
   const toggle = n => {
     if (sel.includes(n)) sel = sel.filter(x => x !== n);
-    else { if (dirBytes([...sel, n]) > 118) { toast('Trop de dossiers : retirez-en un', 3000); return; } sel.push(n); }
+    else { if (folderTooLong(n)) { toast('Nom de dossier trop long : raccourcissez-le', 3500); return; } if (sel.length >= 8) { toast('8 dossiers au maximum par vidéo', 3000); return; } sel.push(n); }
     paint();
   };
   const paint = () => {
     chips.replaceChildren(...[...new Set([...allFolders(), ...sel])].map(n => h('button', { type: 'button', class: 'tpick fpick' + (sel.includes(n) ? ' on' : ''), onclick: () => toggle(n) }, sel.includes(n) ? icon(IC.check) : icon(IC.folder), n)));
     hint.textContent = sel.length ? `${sel.length} dossier${sel.length > 1 ? 's' : ''} : ${sel.join(', ')}` : 'Aucun dossier choisi (la vidéo reste « Sans dossier »)';
   };
-  const add = () => { const n = inp.value.trim().replace(/[|]/g, ''); if (!n) return; inp.value = ''; const k = allFolders().find(x => norm(x) === norm(n)) || n; if (!sel.includes(k)) toggle(k); else paint(); };
+  const add = () => { const n = cleanFolder(inp.value).replace(/[|]/g, ''); if (!n) return; inp.value = ''; const k = allFolders().find(x => norm(x) === norm(n)) || n; if (!sel.includes(k)) toggle(k); else paint(); };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
   paint();
   return { el: h('div', {}, chips, h('div', { class: 'addtag' }, inp, h('button', { type: 'button', class: 'btn secondary', onclick: add }, icon(IC.plus), 'Ajouter')), hint), get: () => [...sel] };
@@ -990,7 +1028,7 @@ function openVideoEdit(f) {
     saveB.disabled = true; saveB.textContent = 'Enregistrement…';
     try {
       const props = { t: tp.get().join('|') || null };
-      { const nf = fp.get(); if (nf.join('|') !== foldersOf(f).join('|')) props.dir = nf.length ? nf.join('|') : NOFOLD; }
+      { const nf = fp.get(); if (nf.join('|') !== foldersOf(f).join('|')) Object.assign(props, dirReset(nf)); }
       if (newBlob) { const id = await uploadFile(newBlob, await thumbsFolder(), `${f.id}.jpg`, null); props.th = id; if (oldTh) trashFile(oldTh); }
       else if (removed && oldTh) { props.th = null; trashFile(oldTh); }
       const upd = await (await api(`${API}/files/${f.id}?fields=${FIELDS}`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ name: t + ext, appProperties: props }) })).json();
@@ -1075,7 +1113,7 @@ function openYtImport(opts = {}) {
   fin.addEventListener('change', async () => { const fl = fin.files[0]; fin.value = ''; if (!fl) return; try { toast('Lecture du fichier…', 0); ta.value = (ta.value ? ta.value + '\n' : '') + await textFromFile(fl); $('toast').classList.add('hidden'); reparse(); } catch (e) { toast('Échec : ' + e.message, 4000); } });
   go.addEventListener('click', async () => {
     const h0 = have(), todo = items.filter(i => !h0.has(i.id)); if ((!todo.length && !picked.length && !(opts.playlist && syncChk.checked)) || busy) return;
-    busy = true; go.disabled = true; const tags = tp.get(), tagVal = tags.join('|'), dirVal = fpick.get().join('|');
+    busy = true; go.disabled = true; const tags = tp.get(), tagVal = tags.join('|'), dirArr = fpick.get();
     let ok = 0; const fail = [];
     try {
       const vf = await findVidFolder(true);
@@ -1083,7 +1121,7 @@ function openYtImport(opts = {}) {
         const v = todo[i]; toast(`Ajout des vidéos… ${i + 1}/${todo.length}`, 0);
         let t = finalName(v, i + 1) || await ytTitleOnline(v.id) || `Vidéo YouTube ${v.id}`;
         t = t.replace(/[\\/]/g, '-').slice(0, 150);
-        try { await uploadFile(new Blob([`[InternetShortcut]\nURL=https://youtu.be/${v.id}\n`], { type: 'text/plain' }), vf, t + '.url', { yt: v.id, ...(tagVal ? { t: tagVal } : {}), ...(dirVal ? { dir: dirVal } : {}), ...(opts.playlist && syncChk.checked ? { pl: opts.playlist.id } : {}) }); ok++; }
+        try { await uploadFile(new Blob([`[InternetShortcut]\nURL=https://youtu.be/${v.id}\n`], { type: 'text/plain' }), vf, t + '.url', { yt: v.id, ...(tagVal ? { t: tagVal } : {}), ...(dirArr.length ? dirProps(dirArr) : {}), ...(opts.playlist && syncChk.checked ? { pl: opts.playlist.id } : {}) }); ok++; }
         catch (e) { fail.push(t + ' : ' + e.message); }
       }
       // Playlist synchronisée : les vidéos déjà présentes (importées avant) sont rattachées à la playlist.
@@ -1098,7 +1136,7 @@ function openYtImport(opts = {}) {
       for (let i = 0; i < picked.length; i++) {
         const f = picked[i], nm = (pf ? pf + '_' : '') + f.name;
         toast(`Envoi ${i + 1}/${picked.length} : ${f.name}…`, 0);
-        try { await uploadFile(f, vf, nm, (tagVal || dirVal) ? { ...(tagVal ? { t: tagVal } : {}), ...(dirVal ? { dir: dirVal } : {}) } : null, p => toast(`Envoi ${i + 1}/${picked.length} : ${p} %`, 0)); ok++; }
+        try { await uploadFile(f, vf, nm, (tagVal || dirArr.length) ? { ...(tagVal ? { t: tagVal } : {}), ...(dirArr.length ? dirProps(dirArr) : {}) } : null, p => toast(`Envoi ${i + 1}/${picked.length} : ${p} %`, 0)); ok++; }
         catch (e) { fail.push(f.name + ' : ' + e.message); }
       }
     } catch (e) { toast('Échec : ' + e.message, 5000); busy = false; reparse(); return; }
@@ -1168,13 +1206,13 @@ async function syncPlaylists(force) {
       let common = null; for (const f of mine) { const t = getTags(f); common = common ? common.filter(x => t.includes(x)) : t.slice(); }
       const tagVal = (common || []).join('|'); let vf = null;
       let cd = null; for (const f of mine) { const d = foldersOf(f); cd = cd ? cd.filter(x => d.includes(x)) : d.slice(); }
-      const dirVal = (cd || []).join('|');
+      const dirArr = cd || [];
       for (const v of vids) {
         if (known.has(v.id) || excluded.has(v.id)) continue; known.add(v.id);
         try {
           vf = vf || await findVidFolder(true);
           const t = (v.title || await ytTitleOnline(v.id) || `Vidéo YouTube ${v.id}`).replace(/[\\/]/g, '-').slice(0, 150);
-          await uploadFile(new Blob([`[InternetShortcut]\nURL=https://youtu.be/${v.id}\n`], { type: 'text/plain' }), vf, t + '.url', { yt: v.id, pl: pid, ...(tagVal ? { t: tagVal } : {}), ...(dirVal ? { dir: dirVal } : {}) }); added++;
+          await uploadFile(new Blob([`[InternetShortcut]\nURL=https://youtu.be/${v.id}\n`], { type: 'text/plain' }), vf, t + '.url', { yt: v.id, pl: pid, ...(tagVal ? { t: tagVal } : {}), ...(dirArr.length ? dirProps(dirArr) : {}) }); added++;
         } catch {}
       }
       for (const f of mine) if (!inList.has(f.appProperties.yt)) {
@@ -1306,7 +1344,7 @@ function matches(f) {
   return t.every(x => n.includes(x)) || contentHits.has(f.id);
 }
 function render() {
-  const list = $('list'); list.replaceChildren();
+  const list = $('list'); list.replaceChildren(); rebuildAuto();
   const vids = sub === 'videos', all = files.filter(f => isVidItem(f) === vids);
   renderTagBar($('tagsR'), all, ftags, render);
   let items = all.filter(f => (view === 'all' || f.starred) && matches(f) && [...ftags].every(t => getTags(f).includes(t)));
@@ -1350,16 +1388,17 @@ function render() {
   list.append(mkGrid(items));
 }
 async function renameFolder(old) {
-  const inp = h('input', { type: 'text', dir: 'auto', class: 'fld', value: old, maxlength: '30', enterkeyhint: 'done' });
+  const inp = h('input', { type: 'text', dir: 'auto', class: 'fld', value: old, maxlength: '100', enterkeyhint: 'done' });
   const ok = h('button', { class: 'btn', type: 'button' }, 'Renommer');
   ok.addEventListener('click', async () => {
-    const nn = inp.value.trim().replace(/[|]/g, ''); if (!nn || nn === old) { closeSheet(); return; }
+    const nn = cleanFolder(inp.value).replace(/[|]/g, ''); if (!nn || nn === old) { closeSheet(); return; }
+    if (folderTooLong(nn)) { toast('Nom de dossier trop long : raccourcissez-le', 3500); return; }
     ok.disabled = true; closeSheet(); toast('Renommage du dossier…', 0);
     try {
       for (const f of files.filter(x => isVidItem(x) && foldersOf(x).includes(old))) {
         const nf = [...new Set(foldersOf(f).map(x => x === old ? nn : x))];
-        await api(`${API}/files/${f.id}?fields=id`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ appProperties: { dir: nf.join('|') } }) });
-        f.appProperties = { ...(f.appProperties || {}), dir: nf.join('|') };
+        await api(`${API}/files/${f.id}?fields=id`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ appProperties: dirReset(nf) }) });
+        setDirLocal(f, nf);
       }
       vfolder = nn; render(); toast(`Dossier renommé en « ${nn} »`);
     } catch (e) { toast('Échec : ' + e.message, 5000); await loadFiles(); }
