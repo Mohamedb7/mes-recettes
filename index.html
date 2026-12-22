@@ -490,16 +490,22 @@ button:active{transform:scale(.94)}
 .yirow .fld{padding:8px 10px;font-size:14px}
 .yirow.dup{opacity:.5}
 .yirow .gs{font-size:10.5px;color:var(--muted);min-width:56px;text-align:right}
-/* Alertes dates */
-#alerts{position:fixed;left:0;right:0;top:calc(10px + env(safe-area-inset-top));z-index:60;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;padding:0 12px}
-.alert{pointer-events:auto;display:flex;align-items:center;gap:10px;background:var(--bg);color:inherit;border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:14px;padding:10px 8px 10px 14px;box-shadow:0 6px 18px rgba(0,0,0,.25);max-width:420px;width:100%;font-size:14px;line-height:1.3}
-.alert .ae{font-size:26px}
-.alert .at{flex:1}
-.alert .ax{width:36px;height:36px;border-radius:50%;font-size:20px;color:var(--muted)}
+#alerts{position:fixed;left:0;right:0;top:calc(10px + env(safe-area-inset-top));z-index:60;display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:none;padding:0 12px}
+.alert{pointer-events:auto;position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;color:#fff;border-radius:20px;padding:14px 10px 14px 14px;box-shadow:0 10px 28px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.25);max-width:420px;width:100%;font-size:15px;line-height:1.3;animation:alertin .6s cubic-bezier(.2,1.3,.4,1) both}
+.alert.noel{background:linear-gradient(135deg,#0f5132,#1e7a4a 55%,#b3202a)}
+.alert.bday{background:linear-gradient(135deg,#ff6a88,#ff99ac 45%,#ffb347)}
+.alert::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.28) 50%,transparent 65%);transform:translateX(-100%);animation:shine 3.5s ease-in-out 1s infinite;pointer-events:none}
+.alert .ae{font-size:38px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3));animation:bob 2.2s ease-in-out infinite}
+.alert .at{flex:1;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.3)}
+.alert .at small{display:block;font-weight:500;opacity:.9;font-size:12px;margin-top:2px}
+.alert button{width:38px;height:38px;border-radius:50%;font-size:18px;color:#fff;background:rgba(255,255,255,.2);position:relative;z-index:1}
 #fall{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:59}
-#fall span{position:absolute;top:-60px;font-size:28px;animation:fallspin linear infinite;will-change:transform}
+#fall span{position:absolute;top:-60px;font-size:28px;animation:fallspin linear infinite;will-change:transform;filter:drop-shadow(0 2px 2px rgba(0,0,0,.2))}
 @keyframes fallspin{to{transform:translateY(calc(100vh + 120px)) rotate(var(--rot))}}
-@media (prefers-reduced-motion:reduce){#fall{display:none}}
+@keyframes alertin{from{transform:translateY(-30px) scale(.9);opacity:0}}
+@keyframes shine{60%,100%{transform:translateX(100%)}}
+@keyframes bob{50%{transform:translateY(-4px) rotate(-6deg)}}
+@media (prefers-reduced-motion:reduce){#fall{display:none}.alert,.alert::after,.alert .ae{animation:none}}
 </style>
 </head>
 <body>
@@ -2656,9 +2662,53 @@ boot();
     {id:'mehdi',m:10,d:31,kind:'bday',txt:"l'anniversaire de Mehdi"},
     {id:'simo',m:7,d:19,kind:'bday',txt:"l'anniversaire de Simo"}
   ];
-  var EMO={noel:['🎄','🎅','❄️','🎁','⭐'],bday:['🎂','🎈','🎉','🎁','🥳']};
-  var KEY='alertesDatesVues2';
+  var EMO={noel:['🎄','🎅','🤶','🦌','⛄','❄️','🎁','🔔','⭐','🕯️','🍪','✨'],
+           bday:['🎂','🎈','🎉','🥳','🎁','🍰','🎊','🧁','🪅','🍾','✨','💖']};
+  var KEY='alertesDatesVues3';
   function ymd(d){return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
+
+  /* Mélodie de Noël douce (Web Audio, sans fichier) : Vive le vent / Jingle Bells, refrain */
+  var N={C4:261.63,D4:293.66,E4:329.63,F4:349.23,G4:392,A4:440,C5:523.25};
+  var TUNE=[['E4',1],['E4',1],['E4',2],['E4',1],['E4',1],['E4',2],['E4',1],['G4',1],['C4',1.5],['D4',.5],['E4',4],
+            ['F4',1],['F4',1],['F4',1.5],['F4',.5],['F4',1],['E4',1],['E4',1],['E4',.5],['E4',.5],['E4',1],['D4',1],['D4',1],['E4',1],['D4',2],['G4',2]];
+  var ctx=null,master=null,muted=false,timer=null,playing=false,stopped=false;
+  function tone(f,t,d){
+    var o=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain();
+    o.type='sine';o.frequency.value=f;o2.type='sine';o2.frequency.value=f*2.01;
+    var g2=ctx.createGain();g2.gain.value=.25;o2.connect(g2);g2.connect(g);o.connect(g);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.5,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+d+.5);
+    g.connect(master);o.start(t);o2.start(t);o.stop(t+d+.6);o2.stop(t+d+.6);
+  }
+  function playOnce(){
+    if(!ctx||muted||stopped)return 0;
+    var t=ctx.currentTime+.1,q=.32;
+    TUNE.forEach(function(n){tone(N[n[0]],t,n[1]*q);t+=n[1]*q});
+    return (t-ctx.currentTime)*1000;
+  }
+  function loop(){
+    if(playing||stopped)return;playing=true;
+    (function again(){
+      if(stopped||muted){playing=false;return}
+      var ms=playOnce();
+      timer=setTimeout(again,ms+7000);
+    })();
+  }
+  function startAudio(){
+    if(stopped)return;
+    try{
+      if(!ctx){var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+        ctx=new AC();master=ctx.createGain();master.gain.value=.35;master.connect(ctx.destination)}
+      var done=function(){if(ctx.state==='running')loop()};
+      if(ctx.state==='running')loop();else ctx.resume().then(done,function(){});
+    }catch(e){}
+  }
+  function stopAudio(){stopped=true;clearTimeout(timer);try{ctx&&ctx.close()}catch(e){}}
+  function armAudio(){
+    startAudio(); /* tentative directe (souvent bloquée) */
+    var go=function(){if(stopped||muted){return}startAudio();if(ctx&&ctx.state==='running'){['pointerdown','touchstart','keydown','click'].forEach(function(e){document.removeEventListener(e,go,true)})}};
+    ['pointerdown','touchstart','keydown','click'].forEach(function(e){document.addEventListener(e,go,true)});
+  }
+
   function run(){
     var now=new Date(), today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
     var seen={};try{seen=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
@@ -2673,30 +2723,43 @@ boot();
     list.sort(function(a,b){return a.n-b.n});
     var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
     var box=document.createElement('div');box.id='alerts';box.setAttribute('role','status');
-    var emojis=[];
+    var emojis=[],hasNoel=false,openCount=0;
+    function cleanup(){if(!openCount){box.remove();var f=document.getElementById('fall');if(f)f.remove();stopAudio()}}
     list.forEach(function(it){
-      var x=it.x,n=it.n,when=n===0?"c'est aujourd'hui":n===1?'c\u2019est demain':'dans '+n+' jours';
-      var msg=(x.kind==='noel'?(n===0?'Joyeux Noël !':'Noël approche : '+when):(n===0?"Aujourd'hui, c'est "+x.txt+' !':'Bientôt '+x.txt+' : '+when));
-      if(x.kind==='noel'&&n>0)msg='Noël, '+when+' !';
-      if(x.kind!=='noel'&&n>0)msg=x.txt.charAt(0).toUpperCase()+x.txt.slice(1)+', '+when+' !';
+      var x=it.x,n=it.n;
+      var when=n===0?"aujourd'hui":n===1?'demain':'dans '+n+' jours';
+      var title,sub;
+      if(x.kind==='noel'){title=n===0?'Joyeux Noël ! 🎄':'Noël, '+when+' !';sub=n===0?'Passez une merveilleuse journée en famille':'Pensez aux menus et aux recettes de fête'}
+      else{var nm=x.txt.charAt(0).toUpperCase()+x.txt.slice(1);title=n===0?"Aujourd'hui, c'est "+x.txt+' !':nm+', '+when+' !';sub=n===0?'Joyeux anniversaire ! 🎉':'Un gâteau à préparer ?'}
       var em=EMO[x.kind];emojis=emojis.concat(em);
-      var a=document.createElement('div');a.className='alert';
-      a.innerHTML='<span class="ae"></span><span class="at"></span><button class="ax" aria-label="Fermer">✕</button>';
-      a.firstChild.textContent=em[0];a.children[1].textContent=msg;
-      a.lastChild.onclick=function(){seen[x.id]=ymd(today);try{localStorage.setItem(KEY,JSON.stringify(seen))}catch(e){}a.remove();if(!box.children.length){box.remove();var f=document.getElementById('fall');if(f)f.remove()}};
-      box.appendChild(a);
+      var a=document.createElement('div');a.className='alert '+x.kind;
+      a.innerHTML='<span class="ae"></span><span class="at"></span>';
+      a.firstChild.textContent=x.kind==='noel'?'🎅':'🎂';
+      a.children[1].textContent=title;var sm=document.createElement('small');sm.textContent=sub;a.children[1].appendChild(sm);
+      if(x.kind==='noel'){
+        hasNoel=true;
+        var m=document.createElement('button');m.setAttribute('aria-label','Couper le son');m.textContent='🔊';
+        m.onclick=function(){muted=!muted;m.textContent=muted?'🔇':'🔊';m.setAttribute('aria-label',muted?'Activer le son':'Couper le son');
+          if(muted){clearTimeout(timer);playing=false}else{startAudio()}};
+        a.appendChild(m);
+      }
+      var c=document.createElement('button');c.setAttribute('aria-label','Fermer');c.textContent='✕';
+      c.onclick=function(){seen[x.id]=ymd(today);try{localStorage.setItem(KEY,JSON.stringify(seen))}catch(e){}
+        a.remove();openCount--;if(x.kind==='noel'){stopAudio()}cleanup()};
+      a.appendChild(c);
+      openCount++;box.appendChild(a);
     });
     document.body.appendChild(box);
+    if(hasNoel)armAudio();
     if(reduce)return;
     var fall=document.createElement('div');fall.id='fall';fall.setAttribute('aria-hidden','true');
-    for(var i=0;i<24;i++){
+    for(var i=0;i<30;i++){
       var s=document.createElement('span');
       s.textContent=emojis[i%emojis.length];
-      var dur=4+Math.random()*3;
       s.style.left=(Math.random()*92)+'%';
-      s.style.fontSize=(22+Math.random()*16)+'px';
-      s.style.animationDuration=dur+'s';
-      s.style.animationDelay=(Math.random()*3)+'s';
+      s.style.fontSize=(22+Math.random()*18)+'px';
+      s.style.animationDuration=(5+Math.random()*4)+'s';
+      s.style.animationDelay=(-Math.random()*6)+'s';
       s.style.setProperty('--rot',((Math.random()<.5?-1:1)*(540+Math.random()*540))+'deg');
       fall.appendChild(s);
     }
