@@ -494,8 +494,12 @@ button:active{transform:scale(.94)}
 .alert{pointer-events:auto;position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;color:#fff;border-radius:20px;padding:14px 10px 14px 14px;box-shadow:0 10px 28px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.25);max-width:420px;max-height:200px;width:100%;font-size:15px;line-height:1.3;animation:alertin .6s cubic-bezier(.2,1.3,.4,1) both}
 .alert.noel{background:linear-gradient(135deg,#0f5132,#1e7a4a 55%,#b3202a)}
 .alert.bday{background:linear-gradient(135deg,#ff6a88,#ff99ac 45%,#ffb347)}
+.alert.hero{background:linear-gradient(135deg,#0b1d4a,#1c3f94 55%,#c8102e)}
 .alert::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.28) 50%,transparent 65%);transform:translateX(-100%);animation:shine 3.5s ease-in-out 1s infinite;pointer-events:none}
 .alert.out{pointer-events:none;animation:alertout .45s ease-in forwards}
+.alert .ae img{width:52px;height:52px;display:block}
+#fall span.stk{top:-90px}
+#fall span.stk img{width:56px;height:56px;display:block}
 .alert .ae{font-size:38px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3));animation:bob 2.2s ease-in-out infinite}
 .alert .at{flex:1;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.3)}
 .alert .at small{display:block;font-weight:500;opacity:.9;font-size:12px;margin-top:2px}
@@ -2658,9 +2662,10 @@ boot();
 /* ===== Alertes de dates (Noël, anniversaires) ===== */
 (function(){
   var DATES=[
-    {id:'noel',m:12,d:25,kind:'noel',txt:'Noël'},
+    {id:'noel',m:12,d:25,kind:'noel',txt:'Noël',music:'noel'},
     {id:'mari',m:3,d:3,kind:'bday',txt:"l'anniversaire de Mon Mari"},
-    {id:'youssef',m:5,d:30,kind:'bday',txt:"l'anniversaire de Youssef"},
+    {id:'youssef',m:5,d:30,kind:'bday',txt:"l'anniversaire de Youssef",music:'hero',
+      stickers:['stickers/youssef1.webp','stickers/youssef2.webp','stickers/youssef3.webp'],emo:['🎂']},
     {id:'mehdi',m:10,d:31,kind:'bday',txt:"l'anniversaire de Mehdi"},
     {id:'simo',m:7,d:19,kind:'bday',txt:"l'anniversaire de Simo"}
   ];
@@ -2669,104 +2674,173 @@ boot();
   var KEY='alertesDatesVues3';
   function ymd(d){return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
 
-  /* Mélodie de Noël douce (Web Audio, sans fichier) : Vive le vent / Jingle Bells, refrain */
+  /* ---- Musiques (Web Audio, sans fichier) ---- */
+  function mf(m){return 440*Math.pow(2,(m-69)/12)}
   var N={C4:261.63,D4:293.66,E4:329.63,F4:349.23,G4:392,A4:440,C5:523.25};
-  var TUNE=[['E4',1],['E4',1],['E4',2],['E4',1],['E4',1],['E4',2],['E4',1],['G4',1],['C4',1.5],['D4',.5],['E4',4],
-            ['F4',1],['F4',1],['F4',1.5],['F4',.5],['F4',1],['E4',1],['E4',1],['E4',.5],['E4',.5],['E4',1],['D4',1],['D4',1],['E4',1],['D4',2],['G4',2]];
-  var ctx=null,master=null,muted=false,timer=null,playing=false,stopped=false;
-  function tone(f,t,d){
-    var o=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain();
-    o.type='sine';o.frequency.value=f;o2.type='sine';o2.frequency.value=f*2.01;
-    var g2=ctx.createGain();g2.gain.value=.25;o2.connect(g2);g2.connect(g);o.connect(g);
+  var NOEL=[['E4',1],['E4',1],['E4',2],['E4',1],['E4',1],['E4',2],['E4',1],['G4',1],['C4',1.5],['D4',.5],['E4',4],
+            ['F4',1],['F4',1],['F4',1.5],['F4',.5],['F4',1],['E4',1],['E4',1],['E4',.5],['E4',.5],['E4',1],['D4',1],['D4',1],['E4',1],['D4',2],['G4',2]]
+            .map(function(n){return [N[n[0]],n[1]]});
+  /* Fanfare héroïque originale (ré majeur), cuivres + timbales */
+  var HERO=[[62,1],[69,1],[71,.5],[69,.5],[66,1],  [67,1],[74,2],[69,1],  [71,1],[69,.5],[67,.5],[66,1],[64,1],  [62,3],[0,1],
+            [66,1],[69,1],[74,1.5],[73,.5],  [71,1],[69,1],[78,2],  [76,1],[74,.5],[71,.5],[69,2],  [74,3],[0,1]]
+            .map(function(n){return [n[0]?mf(n[0]):0,n[1]]});
+  var HBASS=[38,43,45,38,38,43,45,38];
+  var ctx=null,master=null,muted=false,timer=null,cur=null,stopped=false;
+  function bell(f,t,d){
+    var o=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain(),g2=ctx.createGain();
+    o.frequency.value=f;o2.frequency.value=f*2.01;g2.gain.value=.25;o2.connect(g2);g2.connect(g);o.connect(g);
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.5,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+d+.5);
     g.connect(master);o.start(t);o2.start(t);o.stop(t+d+.6);o2.stop(t+d+.6);
   }
-  function playOnce(){
-    if(!ctx||muted||stopped)return 0;
-    var t=ctx.currentTime+.1,q=.32;
-    TUNE.forEach(function(n){tone(N[n[0]],t,n[1]*q);t+=n[1]*q});
+  function brass(f,t,d,vol,cut){
+    var o=ctx.createOscillator(),o2=ctx.createOscillator(),fl=ctx.createBiquadFilter(),g=ctx.createGain();
+    o.type='sawtooth';o2.type='sawtooth';o.frequency.value=f;o2.frequency.value=f*1.006;
+    fl.type='lowpass';fl.Q.value=1.2;fl.frequency.setValueAtTime(cut*.4,t);fl.frequency.linearRampToValueAtTime(cut,t+.12);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.06);g.gain.setValueAtTime(vol,t+Math.max(d-.08,.07));g.gain.linearRampToValueAtTime(0,t+d+.12);
+    o.connect(fl);o2.connect(fl);fl.connect(g);g.connect(master);o.start(t);o2.start(t);o.stop(t+d+.2);o2.stop(t+d+.2);
+  }
+  function timp(t,vol){
+    var o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';
+    o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(48,t+.25);
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+.6);
+    o.connect(g);g.connect(master);o.start(t);o.stop(t+.7);
+  }
+  function playTrack(name){
+    var t=ctx.currentTime+.08,start=t;
+    if(name==='noel'){var q=.32;NOEL.forEach(function(n){bell(n[0],t,n[1]*q);t+=n[1]*q});}
+    else{
+      var q2=.52;
+      HERO.forEach(function(n){var d=n[1]*q2;if(n[0]){brass(n[0],t,d*.92,.16,2600);brass(n[0]/2,t,d*.92,.08,1400)}t+=d});
+      for(var b=0;b<8;b++){var bt=start+b*4*q2;brass(mf(HBASS[b]),bt,4*q2*.95,.12,500);timp(bt,.7);timp(bt+2*q2,.45);if(b%2)timp(bt+3*q2,.35)}
+    }
     return (t-ctx.currentTime)*1000;
   }
-  function loop(){
-    if(playing||stopped)return;playing=true;
+  function loopTrack(name){
+    clearTimeout(timer);cur=name;
     (function again(){
-      if(stopped||muted){playing=false;return}
-      var ms=playOnce();
+      if(stopped||muted||cur!==name)return;
+      var ms=playTrack(name);
       timer=setTimeout(again,Math.max(ms-150,0));
     })();
   }
-  function startAudio(){
-    if(stopped)return;
+  var wanted=null; /* musique voulue selon les alertes visibles */
+  function applyMusic(){
+    clearTimeout(timer);
+    if(!wanted||muted||stopped){cur=null;return}
     try{
       if(!ctx){var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
         ctx=new AC();master=ctx.createGain();master.gain.value=.35;master.connect(ctx.destination)}
-      var done=function(){if(ctx.state==='running')loop()};
-      if(ctx.state==='running')loop();else ctx.resume().then(done,function(){});
+      var w=wanted;
+      if(ctx.state==='running')loopTrack(w);else ctx.resume().then(function(){if(ctx.state==='running'&&wanted===w&&!muted)loopTrack(w)},function(){});
     }catch(e){}
   }
-  function stopAudio(){stopped=true;clearTimeout(timer);try{ctx&&ctx.close()}catch(e){}}
-  function armAudio(){
-    startAudio(); /* tentative directe (souvent bloquée) */
-    var go=function(){if(stopped||muted){return}startAudio();if(ctx&&ctx.state==='running'){['pointerdown','touchstart','keydown','click'].forEach(function(e){document.removeEventListener(e,go,true)})}};
+  var armed=false;
+  function arm(){
+    if(armed)return;armed=true;
+    var go=function(){if(!wanted||muted)return;if(!ctx||ctx.state!=='running'||cur!==wanted){applyMusic()}
+      if(ctx&&ctx.state==='running'){['pointerdown','touchstart','keydown','click'].forEach(function(e){document.removeEventListener(e,go,true)});armed=false}};
     ['pointerdown','touchstart','keydown','click'].forEach(function(e){document.addEventListener(e,go,true)});
   }
 
-  function run(){
-    var now=new Date(), today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
-    var isAdmin=document.body.classList.contains('admin');
-    var seen={};try{seen=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
-    var list=[];
-    DATES.forEach(function(x){
-      var t=new Date(today.getFullYear(),x.m-1,x.d);
-      if(t<today)t=new Date(today.getFullYear()+1,x.m-1,x.d);
-      var n=Math.round((t-today)/864e5);
-      if(n<=15&&(isAdmin||seen[x.id]!==ymd(today)))list.push({x:x,n:n});
-    });
-    if(!list.length)return;
-    list.sort(function(a,b){return a.n-b.n});
+  /* ---- Affichage ---- */
+  var seen={},isAdmin=false,today,box=null,fall=null,openAlerts=[],queue=[];
+  function daysTo(x){
+    var t=new Date(today.getFullYear(),x.m-1,x.d);
+    if(t<today)t=new Date(today.getFullYear()+1,x.m-1,x.d);
+    return Math.round((t-today)/864e5);
+  }
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(seen))}catch(e){}}
+  function refreshMusic(){
+    var w=null;for(var i=0;i<openAlerts.length;i++){if(openAlerts[i].x.music){w=openAlerts[i].x.music;break}}
+    if(w===wanted)return;wanted=w;
+    if(w){applyMusic();arm()}else{clearTimeout(timer);cur=null}
+  }
+  function makeFall(items){
+    if(fall){fall.remove();fall=null}
     var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var box=document.createElement('div');box.id='alerts';box.setAttribute('role','status');
-    var emojis=[],hasNoel=false,openCount=0;
-    function cleanup(){if(!openCount){box.remove();var f=document.getElementById('fall');if(f)f.remove();stopAudio()}}
-    list.forEach(function(it){
-      var x=it.x,n=it.n;
-      var when=n===0?"aujourd'hui":n===1?'demain':'dans '+n+' jours';
-      var title,sub;
-      if(x.kind==='noel'){title=n===0?'Joyeux Noël ! 🎄':'Noël, '+when+' !';sub=n===0?'Passez une merveilleuse journée en famille':'Pensez aux menus et aux recettes de fête'}
-      else{var nm=x.txt.charAt(0).toUpperCase()+x.txt.slice(1);title=n===0?"Aujourd'hui, c'est "+x.txt+' !':nm+', '+when+' !';sub=n===0?'Joyeux anniversaire ! 🎉':'Un gâteau à préparer ?'}
-      var em=EMO[x.kind];emojis=emojis.concat(em);
-      var a=document.createElement('div');a.className='alert '+x.kind;
-      a.innerHTML='<span class="ae"></span><span class="at"></span>';
-      a.firstChild.textContent=x.kind==='noel'?'🎅':'🎂';
-      a.children[1].textContent=title;var sm=document.createElement('small');sm.textContent=sub;a.children[1].appendChild(sm);
-      if(x.kind==='noel'){
-        hasNoel=true;
-        var m=document.createElement('button');m.setAttribute('aria-label','Couper le son');m.textContent='🔊';
-        m.onclick=function(){muted=!muted;m.textContent=muted?'🔇':'🔊';m.setAttribute('aria-label',muted?'Activer le son':'Couper le son');
-          if(muted){clearTimeout(timer);playing=false}else{startAudio()}};
-        a.appendChild(m);
-      }
-      var c=document.createElement('button');c.setAttribute('aria-label','Fermer');c.textContent='✕';
-      c.onclick=function(){if(!isAdmin){seen[x.id]=ymd(today);}try{localStorage.setItem(KEY,JSON.stringify(seen))}catch(e){}
-        if(x.kind==='noel'){stopAudio()}openCount--;a.classList.add('out');var gone=function(){a.remove();cleanup()};if(reduce)gone();else{a.addEventListener('animationend',function(e){if(e.animationName==='alertout')gone()});setTimeout(gone,600)}};
-      a.appendChild(c);
-      openCount++;box.appendChild(a);
-    });
-    document.body.appendChild(box);
-    if(hasNoel)armAudio();
-    if(reduce)return;
-    var fall=document.createElement('div');fall.id='fall';fall.setAttribute('aria-hidden','true');
+    if(reduce||!items.length)return;
+    fall=document.createElement('div');fall.id='fall';fall.setAttribute('aria-hidden','true');
     for(var i=0;i<30;i++){
-      var s=document.createElement('span');
-      s.textContent=emojis[i%emojis.length];
-      s.style.left=(Math.random()*92)+'%';
-      s.style.fontSize=(22+Math.random()*18)+'px';
+      var it=items[i%items.length],s=document.createElement('span');
+      if(it.img){var im=document.createElement('img');im.src=it.img;im.alt='';s.appendChild(im);s.className='stk'}else s.textContent=it.t;
+      s.style.left=(Math.random()*88)+'%';
+      if(!it.img)s.style.fontSize=(22+Math.random()*18)+'px';
       s.style.animationDuration=(5+Math.random()*4)+'s';
       s.style.animationDelay=(-Math.random()*6)+'s';
       s.style.setProperty('--rot',((Math.random()<.5?-1:1)*(540+Math.random()*540))+'deg');
       fall.appendChild(s);
     }
     document.body.appendChild(fall);
+  }
+  function rebuildFall(){
+    var items=[];
+    openAlerts.forEach(function(o){
+      var x=o.x;
+      if(x.stickers){x.stickers.forEach(function(u){items.push({img:u});items.push({img:u})});(x.emo||[]).forEach(function(e){items.push({t:e})})}
+      else EMO[x.kind].forEach(function(e){items.push({t:e})});
+    });
+    /* mélange simple pour alterner */
+    items.sort(function(a,b){return 0});
+    makeFall(items);
+  }
+  function show(list){
+    list.sort(function(a,b){return a.n-b.n});
+    var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+    box=document.createElement('div');box.id='alerts';box.setAttribute('role','status');
+    var thisBox=box;
+    list.forEach(function(it){
+      var x=it.x,n=it.n;
+      var when=n===0?"aujourd'hui":n===1?'demain':'dans '+n+' jours';
+      var title,sub;
+      if(x.kind==='noel'){title=n===0?'Joyeux Noël ! 🎄':'Noël, '+when+' !';sub=n===0?'Passez une merveilleuse journée en famille':'Pensez aux menus et aux recettes de fête'}
+      else{var nm=x.txt.charAt(0).toUpperCase()+x.txt.slice(1);title=n===0?"Aujourd'hui, c'est "+x.txt+' !':nm+', '+when+' !';sub=n===0?'Joyeux anniversaire ! 🎉':'Un gâteau à préparer ?'}
+      var a=document.createElement('div');a.className='alert '+x.kind+(x.id==='youssef'?' hero':'');
+      a.innerHTML='<span class="ae"></span><span class="at"></span>';
+      if(x.stickers){var im=document.createElement('img');im.src=x.stickers[0];im.alt='';a.firstChild.appendChild(im);a.firstChild.className='ae stk'}
+      else a.firstChild.textContent=x.kind==='noel'?'🎅':'🎂';
+      a.children[1].textContent=title;var sm=document.createElement('small');sm.textContent=sub;a.children[1].appendChild(sm);
+      var rec={x:x,el:a};
+      if(x.music){
+        var m=document.createElement('button');m.setAttribute('aria-label','Couper le son');m.textContent='🔊';
+        m.onclick=function(){muted=!muted;
+          document.querySelectorAll('.alert .snd').forEach(function(b){b.textContent=muted?'🔇':'🔊';b.setAttribute('aria-label',muted?'Activer le son':'Couper le son')});
+          if(muted){clearTimeout(timer);cur=null}else{applyMusic()}};
+        m.className='snd';a.appendChild(m);
+      }
+      var c=document.createElement('button');c.setAttribute('aria-label','Fermer');c.textContent='✕';
+      c.onclick=function(){
+        if(!isAdmin){seen[x.id]=ymd(today);save()}
+        openAlerts.splice(openAlerts.indexOf(rec),1);
+        a.classList.add('out');refreshMusic();rebuildFall();
+        var gone=function(){if(!a.parentNode)return;a.remove();
+          if(!openAlerts.length){thisBox.remove();if(fall){fall.remove();fall=null};
+            if(queue.length){var q=queue;queue=[];show(q)}}};
+        if(reduce)gone();else{a.addEventListener('animationend',function(e){if(e.animationName==='alertout')gone()});setTimeout(gone,600)}
+      };
+      a.appendChild(c);
+      openAlerts.push(rec);box.appendChild(a);
+    });
+    document.body.appendChild(box);
+    refreshMusic();rebuildFall();
+  }
+
+  function run(){
+    var now=new Date();today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    isAdmin=document.body.classList.contains('admin');
+    try{seen=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+    var list=[];
+    DATES.forEach(function(x){
+      var n=daysTo(x);
+      if(n<=15&&(isAdmin||seen[x.id]!==ymd(today)))list.push({x:x,n:n});
+    });
+    /* Test admin : l'alerte de Youssef apparaît après la fermeture de celles du jour */
+    if(isAdmin){
+      var has=list.some(function(it){return it.x.id==='youssef'});
+      if(!has){var y=DATES.filter(function(x){return x.id==='youssef'})[0];
+        if(list.length)queue.push({x:y,n:daysTo(y)});else list.push({x:y,n:daysTo(y)})}
+    }
+    if(!list.length)return;
+    show(list);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run);else run();
 })();
