@@ -497,7 +497,7 @@ button:active{transform:scale(.94)}
 .alert .at{flex:1}
 .alert .ax{width:36px;height:36px;border-radius:50%;font-size:20px;color:var(--muted)}
 #fall{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:59}
-#fall span{position:absolute;top:-60px;font-size:28px;animation:fallspin linear forwards;will-change:transform}
+#fall span{position:absolute;top:-60px;font-size:28px;animation:fallspin linear infinite;will-change:transform}
 @keyframes fallspin{to{transform:translateY(calc(100vh + 120px)) rotate(var(--rot))}}
 @media (prefers-reduced-motion:reduce){#fall{display:none}}
 </style>
@@ -2683,11 +2683,9 @@ boot();
       var a=document.createElement('div');a.className='alert';
       a.innerHTML='<span class="ae"></span><span class="at"></span><button class="ax" aria-label="Fermer">✕</button>';
       a.firstChild.textContent=em[0];a.children[1].textContent=msg;
-      a.lastChild.onclick=function(){a.remove();if(!box.children.length){box.remove();var f=document.getElementById('fall');if(f)f.remove()}};
+      a.lastChild.onclick=function(){seen[x.id]=ymd(today);try{localStorage.setItem(KEY,JSON.stringify(seen))}catch(e){}a.remove();if(!box.children.length){box.remove();var f=document.getElementById('fall');if(f)f.remove()}};
       box.appendChild(a);
-      seen[x.id]=ymd(today);
     });
-    try{localStorage.setItem(KEY,JSON.stringify(seen))}catch(e){}
     document.body.appendChild(box);
     if(reduce)return;
     var fall=document.createElement('div');fall.id='fall';fall.setAttribute('aria-hidden','true');
@@ -2703,7 +2701,6 @@ boot();
       fall.appendChild(s);
     }
     document.body.appendChild(fall);
-    setTimeout(function(){fall.remove()},11000);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run);else run();
 })();
