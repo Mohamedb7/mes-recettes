@@ -41,3 +41,11 @@ Ouvrir l'adresse dans Safari → Partager → **Sur l'écran d'accueil**. Les t�
 - La session Google dure ~1 h ; le renouvellement est silencieux, sinon un bouton de reconnexion apparaît.
 - La recherche dans le contenu dépend de l'indexation de Drive (les PDF scannés sans texte ne seront pas trouvés par contenu).
 - Non testé avec un vrai compte Google (je n'ai pas d'identifiant OAuth) : la syntaxe est vérifiée, le parcours de connexion reste à essayer.
+
+## Alertes de dates
+
+À l'ouverture, une alerte (fermable) s'affiche si Noël (25/12) ou un anniversaire (Mon Mari 3/03, Youssef 30/05, Mehdi 31/10, Simo 19/07) est dans 15 jours ou moins, avec des emojis qui tombent en tournant (désactivé si « réduire les animations » est actif). Une fois par jour et par date (`localStorage`, clé `alertesDatesVues`). Les dates sont dans le tableau `DATES` en bas de `index.html`.
+
+## Statistiques d'usage (admin)
+
+En mode admin (5 touches sur le logo en moins de 15 s), une icône graphique apparaît dans l'en-tête et ouvre un tableau par mois et au total : connexions, fichiers ouverts / ajoutés, vidéos ouvertes / ajoutées. Les compteurs sont stockés dans le `localStorage` de l'appareil (clé `usage`) : chaque appareil a ses propres chiffres. Rien n'est affiché hors mode admin.
