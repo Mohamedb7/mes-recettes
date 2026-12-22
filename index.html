@@ -2711,13 +2711,14 @@ boot();
 
   function run(){
     var now=new Date(), today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    var isAdmin=document.body.classList.contains('admin');
     var seen={};try{seen=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
     var list=[];
     DATES.forEach(function(x){
       var t=new Date(today.getFullYear(),x.m-1,x.d);
       if(t<today)t=new Date(today.getFullYear()+1,x.m-1,x.d);
       var n=Math.round((t-today)/864e5);
-      if(n<=15&&seen[x.id]!==ymd(today))list.push({x:x,n:n});
+      if(n<=15&&(isAdmin||seen[x.id]!==ymd(today)))list.push({x:x,n:n});
     });
     if(!list.length)return;
     list.sort(function(a,b){return a.n-b.n});
@@ -2744,7 +2745,7 @@ boot();
         a.appendChild(m);
       }
       var c=document.createElement('button');c.setAttribute('aria-label','Fermer');c.textContent='✕';
-      c.onclick=function(){seen[x.id]=ymd(today);try{localStorage.setItem(KEY,JSON.stringify(seen))}catch(e){}
+      c.onclick=function(){if(!isAdmin){seen[x.id]=ymd(today);}try{localStorage.setItem(KEY,JSON.stringify(seen))}catch(e){}
         a.remove();openCount--;if(x.kind==='noel'){stopAudio()}cleanup()};
       a.appendChild(c);
       openCount++;box.appendChild(a);
