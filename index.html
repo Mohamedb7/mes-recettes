@@ -2769,15 +2769,41 @@ boot();
     })();
   }
   var wanted=null; /* musique voulue selon les alertes visibles */
-  var FILES={hero:'audio/marvel.mp3'},fileEl=null;
-  function stopFile(){if(fileEl){try{fileEl.pause();fileEl.currentTime=0}catch(e){}}}
+  /* Les musiques passent par un élément <audio> (arrêt immédiat avec pause(), démarrage fiable sur iPhone).
+     Noël : la mélodie synthétisée est d'abord rendue en fichier WAV (boucle sans coupure) puis lue comme un MP3. */
+  var FILES={hero:'audio/marvel.mp3',noel:null},fileEls={},noelUrl=null;
+  function noelWav(){
+    if(noelUrl)return noelUrl;
+    var sr=22050,q=.32,total=0,i;NOEL.forEach(function(n){total+=n[1]*q});
+    var len=Math.round(total*sr),buf=new Float32Array(len),t=0;
+    NOEL.forEach(function(n){
+      var f=n[0],d=n[1]*q,start=Math.round(t*sr),dur=d+.5,ns=Math.round(dur*sr);
+      for(var j=0;j<ns;j++){
+        var tt=j/sr,env=tt<.015?tt/.015*.5:.5*Math.pow(.002,(tt-.015)/(dur-.015));
+        buf[(start+j)%len]+=(Math.sin(6.283185307*f*tt)+.25*Math.sin(6.283185307*f*2.01*tt))*env;
+      }
+      t+=d;
+    });
+    var mx=0;for(i=0;i<len;i++){var a=Math.abs(buf[i]);if(a>mx)mx=a}
+    var k=mx?.85/mx:1,bytes=new ArrayBuffer(44+len*2),dv=new DataView(bytes);
+    function ws(o,str){for(var z=0;z<str.length;z++)dv.setUint8(o+z,str.charCodeAt(z))}
+    ws(0,'RIFF');dv.setUint32(4,36+len*2,true);ws(8,'WAVEfmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
+    dv.setUint32(24,sr,true);dv.setUint32(28,sr*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);ws(36,'data');dv.setUint32(40,len*2,true);
+    for(i=0;i<len;i++)dv.setInt16(44+i*2,Math.max(-1,Math.min(1,buf[i]*k))*32767,true);
+    noelUrl=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));
+    return noelUrl;
+  }
+  function hasFile(n){return n in FILES}
+  function stopFile(){for(var k in fileEls){try{fileEls[k].pause();fileEls[k].currentTime=0}catch(e){}}}
   function applyMusic(){
     clearTimeout(timer);cur=null;
     if(!wanted||muted||stopped){stopFile();return}
-    if(FILES[wanted]){
+    if(hasFile(wanted)){
       try{
-        if(!fileEl){fileEl=new Audio(FILES[wanted]);fileEl.loop=true;fileEl.preload='auto';fileEl.volume=.7}
-        if(fileEl.paused){var pr=fileEl.play();if(pr&&pr.catch)pr.catch(function(){})}
+        var el=fileEls[wanted];
+        if(!el){el=fileEls[wanted]=new Audio(FILES[wanted]||noelWav());el.loop=true;el.preload='auto';el.setAttribute('playsinline','');el.volume=wanted==='noel'?.5:.7}
+        for(var k in fileEls){if(k!==wanted){try{fileEls[k].pause()}catch(e){}}}
+        if(el.paused){var pr=el.play();if(pr&&pr.catch)pr.catch(function(){})}
         cur=wanted;
       }catch(e){}
       return;
@@ -2793,9 +2819,12 @@ boot();
   var armed=false;
   function arm(){
     if(armed)return;armed=true;
-    var go=function(){if(!wanted||muted)return;if(!ctx||ctx.state!=='running'||cur!==wanted){applyMusic()}
-      if(FILES[wanted]?(fileEl&&!fileEl.paused):(ctx&&ctx.state==='running')){['pointerdown','touchstart','keydown','click'].forEach(function(e){document.removeEventListener(e,go,true)});armed=false}};
-    ['pointerdown','touchstart','keydown','click'].forEach(function(e){document.addEventListener(e,go,true)});
+    var EV=['pointerdown','touchstart','touchend','keydown','click'];
+    var go=function(){if(!wanted||muted)return;
+      if(hasFile(wanted)){var el=fileEls[wanted];if(!el||el.paused)applyMusic()}
+      else if(!ctx||ctx.state!=='running'||cur!==wanted){applyMusic()}
+      if(hasFile(wanted)?(fileEls[wanted]&&!fileEls[wanted].paused):(ctx&&ctx.state==='running')){EV.forEach(function(e){document.removeEventListener(e,go,true)});armed=false}};
+    EV.forEach(function(e){document.addEventListener(e,go,true)});
   }
 
   /* ---- Affichage ---- */
