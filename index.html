@@ -440,16 +440,21 @@ button:active{transform:scale(.94)}
 .ytframe{background:#000;aspect-ratio:16/9;width:100%}
 .ytframe iframe{width:100%;height:100%;border:0;display:block}
 .ytbtns{gap:8px}.ytbtns .btn{flex:0 0 auto;padding:7px 12px;font-size:13.5px}
-.switchrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:14px;background:#fff;border:1px solid #eadfd0;cursor:pointer;margin:0;-webkit-tap-highlight-color:transparent}
-.switchrow .swl{font-weight:700;font-size:14px}
+.switchrow{display:flex;align-items:center;gap:12px;padding:10px 2px 4px;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.switchrow .swl{order:2;font-weight:700;font-size:14.5px;color:var(--text);transition:color .2s}
+.switchrow input:checked~.swl{color:var(--accent)}
 .switchrow input{position:absolute;opacity:0;pointer-events:none}
-.switchrow .swt{position:relative;flex:0 0 46px;width:46px;height:28px;border-radius:14px;background:#d9cdbd;transition:background .2s}
-.switchrow .swt::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .22s cubic-bezier(.3,.7,.3,1)}
-.switchrow input:checked~.swt{background:var(--accent)}
-.switchrow input:checked~.swt::after{transform:translateX(18px)}
-.switchrow input:focus-visible~.swt{outline:2px solid var(--accent);outline-offset:2px}
-.descbox{margin-top:8px;padding:12px 14px;border-radius:14px;background:#fff8ec;border:1px solid #f0dcc0;animation:rise .25s both}
-.desctxt{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.5;max-height:42vh;overflow:auto}
+.switchrow .swt{order:1;position:relative;flex:0 0 48px;width:48px;height:28px;border-radius:14px;background:var(--line);box-shadow:inset 0 1px 3px rgba(0,0,0,.18);transition:background .25s,box-shadow .25s}
+.switchrow .swt::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.35);transition:transform .28s cubic-bezier(.3,1.4,.5,1)}
+.switchrow .swt::before{content:"";position:absolute;top:8px;left:8px;width:12px;height:12px;z-index:1;background:var(--muted);border-radius:3px;opacity:.0;transition:transform .28s cubic-bezier(.3,1.4,.5,1),opacity .2s;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h10'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h10'/%3E%3C/svg%3E") center/contain no-repeat}
+.switchrow input:checked~.swt{background:linear-gradient(135deg,#f2762e,var(--accent));box-shadow:0 0 0 3px rgba(217,72,15,.18),inset 0 1px 3px rgba(0,0,0,.2)}
+.switchrow input:checked~.swt::after{transform:translateX(20px)}
+.switchrow input:checked~.swt::before{transform:translateX(20px);opacity:1;background:var(--accent)}
+.switchrow input:focus-visible~.swt{outline:2px solid var(--accent);outline-offset:3px}
+.descbox{margin-top:6px;padding:14px 16px;border-radius:16px;background:var(--card);border:1px solid var(--line);color:var(--text);box-shadow:0 2px 10px rgba(0,0,0,.06);animation:rise .25s both}
+.descbox .hint{color:var(--muted);margin:0}
+.desctxt{white-space:pre-wrap;word-break:break-word;font-size:14.5px;line-height:1.55;color:var(--text);max-height:42vh;overflow:auto}
+.desctxt a{color:var(--accent);text-decoration:underline;text-underline-offset:2px;font-weight:600}
 .ytbody{padding:16px 16px calc(32px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
 .ytbody .prow{display:flex;gap:10px;flex-wrap:wrap}
 .ytbody .btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
@@ -1375,7 +1380,7 @@ function descBlock(f, id) {
       h('button', { class: 'btn sm', type: 'button', onclick: () => { store.set('ytPendingVid', f.id); goToGoogle(false, store.get('hint'), YT_SCOPE); } }, 'Autoriser YouTube'));
   }
   function paint(d) {
-    box.replaceChildren(d ? h('div', { class: 'desctxt', dir: 'auto' }, d) : h('div', { class: 'hint' }, d === null ? 'Description introuvable (vidéo privée ou supprimée).' : 'Cette vidéo n\'a pas de description.'));
+    box.replaceChildren(d ? h('div', { class: 'desctxt', dir: 'auto' }, ...d.split(/(https?:\/\/[^\s<>"']+)/g).map((part, i) => i % 2 ? h('a', { href: part.replace(/[.,;:!?)]+$/, ''), target: '_blank', rel: 'noopener noreferrer' }, part) : part)) : h('div', { class: 'hint' }, d === null ? 'Description introuvable (vidéo privée ou supprimée).' : 'Cette vidéo n\'a pas de description.'));
   }
   sw.addEventListener('change', () => { box.classList.toggle('hidden', !sw.checked); if (sw.checked && !box.childNodes.length) load(); });
   const el = h('div', { class: 'descwrap' }, h('label', { class: 'switchrow' }, h('span', { class: 'swl' }, 'Description YouTube'), sw, h('span', { class: 'swt' })), box);
