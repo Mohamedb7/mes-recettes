@@ -439,6 +439,17 @@ button:active{transform:scale(.94)}
 .yttitle{flex:1;min-width:0;font-weight:700;font-size:15px;line-height:1.25}
 .ytframe{background:#000;aspect-ratio:16/9;width:100%}
 .ytframe iframe{width:100%;height:100%;border:0;display:block}
+.ytbtns{gap:8px}.ytbtns .btn{flex:0 0 auto;padding:7px 12px;font-size:13.5px}
+.switchrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:14px;background:#fff;border:1px solid #eadfd0;cursor:pointer;margin:0;-webkit-tap-highlight-color:transparent}
+.switchrow .swl{font-weight:700;font-size:14px}
+.switchrow input{position:absolute;opacity:0;pointer-events:none}
+.switchrow .swt{position:relative;flex:0 0 46px;width:46px;height:28px;border-radius:14px;background:#d9cdbd;transition:background .2s}
+.switchrow .swt::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .22s cubic-bezier(.3,.7,.3,1)}
+.switchrow input:checked~.swt{background:var(--accent)}
+.switchrow input:checked~.swt::after{transform:translateX(18px)}
+.switchrow input:focus-visible~.swt{outline:2px solid var(--accent);outline-offset:2px}
+.descbox{margin-top:8px;padding:12px 14px;border-radius:14px;background:#fff8ec;border:1px solid #f0dcc0;animation:rise .25s both}
+.desctxt{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.5;max-height:42vh;overflow:auto}
 .ytbody{padding:16px 16px calc(32px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
 .ytbody .prow{display:flex;gap:10px;flex-wrap:wrap}
 .ytbody .btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
@@ -877,7 +888,7 @@ function handleOAuthReturn() {
   history.replaceState(null, '', location.pathname);
   const state = localStorage.getItem('oauthState'); localStorage.removeItem('oauthState');
   const silent = localStorage.getItem('oauthSilent') === '1'; localStorage.removeItem('oauthSilent');
-  if (q.has('error')) localStorage.removeItem('ytPending');
+  if (q.has('error')) { localStorage.removeItem('ytPending'); localStorage.removeItem('ytPendingVid'); }
   if (q.has('error')) return silent ? 'silent:' + q.get('error') : 'error:' + (q.get('error_description') || q.get('error'));
   if (!state || q.get('state') !== state) return 'error:état de sécurité invalide, réessayez';
   token = q.get('access_token'); tokenExp = Date.now() + (+q.get('expires_in') - 60) * 1000;
@@ -1339,6 +1350,38 @@ function openPlaylistImport() {
 }
 $('ytBtn').addEventListener('click', openYtImport);
 
+
+// Description YouTube (API YouTube Data v3, lecture seule) : masquée par défaut, affichée avec un interrupteur coulissant.
+const descCache = new Map();
+function descBlock(f, id) {
+  const box = h('div', { class: 'descbox hidden' }), sw = h('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Afficher la description' });
+  const state = h('div', { class: 'hint' });
+  async function load() {
+    if (descCache.has(id)) { paint(descCache.get(id)); return; }
+    box.replaceChildren(h('div', { class: 'hint' }, 'Chargement de la description…'));
+    if (!store.get('ytOK')) { needAuth(); return; }
+    try {
+      const j = await ytGet(`videos?part=snippet&id=${encodeURIComponent(id)}`);
+      const sn = j.items && j.items[0] && j.items[0].snippet;
+      const d = sn ? (sn.description || '').trim() : null;
+      descCache.set(id, d); paint(d);
+    } catch (e) {
+      const k = ytAuthError(e);
+      if (k === 'auth') needAuth(); else box.replaceChildren(h('div', { class: 'hint' }, k === 'api' ? 'L\'API YouTube n\'est pas activée dans le projet Google Cloud.' : 'Description indisponible : ' + ((e && e.message) || 'erreur')));
+    }
+  }
+  function needAuth() {
+    box.replaceChildren(h('div', { class: 'hint' }, 'Pour lire la description, autorisez une fois l\'accès en lecture seule à YouTube.'),
+      h('button', { class: 'btn sm', type: 'button', onclick: () => { store.set('ytPendingVid', f.id); goToGoogle(false, store.get('hint'), YT_SCOPE); } }, 'Autoriser YouTube'));
+  }
+  function paint(d) {
+    box.replaceChildren(d ? h('div', { class: 'desctxt', dir: 'auto' }, d) : h('div', { class: 'hint' }, d === null ? 'Description introuvable (vidéo privée ou supprimée).' : 'Cette vidéo n\'a pas de description.'));
+  }
+  sw.addEventListener('change', () => { box.classList.toggle('hidden', !sw.checked); if (sw.checked && !box.childNodes.length) load(); });
+  const el = h('div', { class: 'descwrap' }, h('label', { class: 'switchrow' }, h('span', { class: 'swl' }, 'Description YouTube'), sw, h('span', { class: 'swt' })), box);
+  el.autoOpen = () => { sw.checked = true; sw.dispatchEvent(new Event('change')); };
+  return el;
+}
 let ytEl = null;
 function openYt(f) {
   track('vo');
@@ -1350,14 +1393,15 @@ function openYt(f) {
     h('div', { class: 'ythead' }, h('button', { class: 'iconbtn', 'aria-label': 'Fermer', onclick: () => history.back() }, icon(IC.close)), h('div', { class: 'yttitle' }, f.name.replace(/\.url$/i, ''))),
     h('div', { class: 'ytframe' }, h('iframe', { src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?rel=0&playsinline=1&autoplay=1`, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: '', referrerpolicy: 'strict-origin-when-cross-origin', title: f.name })),
     h('div', { class: 'ytbody' }, tags,
-      h('div', { class: 'hint' }, 'Si la vidéo ne se lance pas ici, ouvrez-la directement dans YouTube.'),
-      h('div', { class: 'prow' },
-        h('a', { class: 'btn', href: `https://youtu.be/${id}`, target: '_blank', rel: 'noopener' }, icon(IC.play), 'Ouvrir dans YouTube'),
-        h('button', { class: 'btn secondary danger-t', type: 'button', onclick: async () => {
+      h('div', { class: 'hint' }, 'Si la vidéo ne se lance pas ici, ouvrez-la avec le bouton YouTube.'),
+      h('div', { class: 'prow ytbtns' },
+        h('a', { class: 'btn sm', href: `https://youtu.be/${id}`, target: '_blank', rel: 'noopener' }, icon(IC.play), 'YouTube'),
+        h('button', { class: 'btn secondary sm danger-t', type: 'button', onclick: async () => {
           if (!(await ask({ title: 'Retirer cette vidéo ?', text: 'Le lien ira dans la corbeille de Google Drive. La vidéo YouTube n\'est pas touchée.', ok: 'Retirer', danger: true }))) return;
           try { if (f.appProperties.pl) store.set('plExcluded', [...new Set([...(store.get('plExcluded') || []), f.appProperties.yt])]); await api(`${API}/files/${f.id}?fields=id`, { method: 'PATCH', headers: JSONH, body: JSON.stringify({ trashed: true }) }); files = files.filter(x => x.id !== f.id); history.back(); render(); toast('Vidéo retirée'); }
           catch (e) { toast('Échec : ' + e.message, 4000); }
-        } }, icon(IC.trash), 'Retirer'))));
+        } }, icon(IC.trash), 'Retirer')),
+      descBlock(f, id)));
   ytEl.classList.remove('hidden'); pushOverlay(close);
 }
 
@@ -2603,6 +2647,7 @@ async function enterApp() {
   }
   // Retour de Google après l'autorisation YouTube : on rouvre directement le choix de la playlist.
   syncPlaylists(false);
+  if (store.get('ytPendingVid')) { const vid = files.find(x => x.id === store.get('ytPendingVid')); store.del('ytPendingVid'); const b = document.querySelector('[data-sub="videos"]'); if (b && sub !== 'videos') b.click(); if (vid && isYt(vid)) { openYt(vid); const w = document.querySelector('#ytview .descwrap'); w && w.autoOpen && w.autoOpen(); } }
   if (store.get('ytPending')) { store.del('ytPending'); const b = document.querySelector('[data-sub="videos"]'); if (b && sub !== 'videos') b.click(); openPlaylistImport(); }
 }
 function startSignIn() {
